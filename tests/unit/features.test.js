@@ -38,3 +38,16 @@ test('an infinite loop can be stopped from the host', async () => {
   const r = await fif.run('var i = 0\nloop { i += 1 }', { vm });
   assert.equal(r.stopped, true);
 });
+
+test('tests/stdlib.fif passes', async () => {
+  const r = await runFile('stdlib.fif');
+  assert.equal(r.errorText, undefined);
+  assert.deepEqual(r.results.filter((t) => !t.ok), []);
+  assert.ok(r.passed >= 15, `only ${r.passed} tests ran`);
+});
+
+test('print supports sep and end', async () => {
+  let out = '';
+  await fif.run('print(1, 2, 3, sep: "-", end: "!")', { stdout: (s) => { out += s; } });
+  assert.equal(out, '1-2-3!');
+});
