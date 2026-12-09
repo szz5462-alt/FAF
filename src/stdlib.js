@@ -58,6 +58,28 @@ function install(vm) {
   def('str', (vm2, [x]) => vm.toStr(x));
   def('repr', (vm2, [x]) => vm.repr(x));
   def('type', (vm2, [x]) => typeOf(vm, x));
+  // ── concurrency ──
+  def('channel', (vm2, args) => {
+    const cap = args.length ? Number(args[0]) : 0;
+    if (!Number.isInteger(cap) || cap < 0) throw new FifError('ValueError', 'channel(capacity) needs a capacity of 0 or more');
+    return new Channel(cap);
+  });
+  def('sleep', (vm2, [ms]) => {
+    const f = vm.current;
+    if (f.mailbox !== undefined) { f.mailbox = undefined; return null; }
+    if (vm.nest > 0) throw vm.blockError();
+    vm.addTimer(Number(ms) || 0, f);
+    return V.BLOCK;
+  });
+  const CH = T.Channel.natives;
+  CH.set('send', (vm2, ch, [v]) => vm.chanSend(vm.current, ch, v));
+  CH.set('recv', (vm2, ch) => vm.chanRecv(vm.current, ch));
+  CH.set('close', (vm2, ch) => { vm.chanClose(ch); return null; });
+  CH.set('len', (vm2, ch) => ch.buffer.length);
+  CH.set('cap', (vm2, ch) => ch.cap);
+  CH.set('is_closed', (vm2, ch) => ch.closed);
+  T.Task.natives.set('is_done', (vm2, t) => t.done);
+
   def('range', (vm2, args) => {
     if (!args.length || !args.every(isNum)) throw new FifError('TypeError', 'range() needs 1 to 3 numbers');
     const [a, b, s] = args.length === 1 ? [0, args[0], 1] : [args[0], args[1], args.length > 2 ? args[2] : 1];
@@ -84,4 +106,10 @@ function typeOf(vm, x) {
   return vm.builtinTypeOf(x) || vm.types.Any;
 }
 
-module.exports = { install, length, typeOf };
+function afterPrelude(vm) {
+  const O = vm.builtins.get('Option'), R = vm.builtins.get('Result');
+  if (O) { vm.vSome = O.variants.get('Some'); vm.vNone = O.variants.get('None'); }
+  if (R) { vm.vOk = R.variants.get('Ok'); vm.vErr = R.variants.get('Err'); }
+}
+
+module.exports = { install, afterPrelude, length, typeOf };

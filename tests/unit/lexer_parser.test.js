@@ -98,6 +98,14 @@ test('match arms with literal, range, list, constructor and guard patterns', () 
   assert.ok(e.arms[3].guard);
 });
 
+test('a match guard ending in a name is not read as a lambda', () => {
+  const e = expr('match p {\n Rect(w, h) if w == h => "square",\n P(a) if (a) => 1,\n _ => xs.map(x => x)\n}');
+  assert.equal(e.arms[0].guard.k, 'Binary');
+  assert.equal(e.arms[0].body.v, 'square');
+  assert.equal(e.arms[1].body.v, 1);
+  assert.equal(e.arms[2].body.args[0].k, 'Lambda');
+});
+
 test('struct, enum, trait and impl declarations', () => {
   const p = parse('struct P {\n x\n var y = 0\n fn len(self) = self.x\n}\nenum S { A, B(r) }\ntrait T { fn go(self) }\nimpl T for P { fn go(self) = 1 }');
   assert.deepEqual(p.stmts.map((s) => s.k), ['Struct', 'Enum', 'Trait', 'Impl']);

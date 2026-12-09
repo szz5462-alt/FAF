@@ -1,0 +1,98 @@
+// Errors: throw, try/catch, try-expressions, ?, defer, stack overflow
+
+fn safe_div(a, b) {
+  if b == 0 { return Err("division by zero") }
+  Ok(a / b)
+}
+
+fn calc(a, b, c) {
+  let x = safe_div(a, b)?
+  let y = safe_div(x, c)?
+  Ok(y)
+}
+
+test "throw and catch an Error" {
+  let msg = try { throw Error("boom") } catch e { e.message }
+  assert msg == "boom"
+}
+
+test "throwing a string gives an Error with that message" {
+  let e = try { throw "bad input" } catch err { err }
+  assert e is Error
+  assert e.message == "bad input"
+  assert e.kind == "Error"
+}
+
+test "runtime errors are catchable and carry a kind" {
+  let e = try { [1, 2][9] } catch err { err }
+  assert e.kind == "IndexError"
+  assert (try { 1 / 0 } catch err { err.kind }) == "ZeroDivisionError"
+}
+
+test "try without catch turns exceptions into Result values" {
+  assert (try 1 + 1) == Ok(2)
+  assert (try [][0]) is Err
+}
+
+test "? returns early with Err" {
+  assert calc(10, 2, 5) == Ok(1)
+  assert calc(1, 0, 5) == Err("division by zero")
+}
+
+test "? on Option" {
+  fn first_char(s) {
+    let c = (if s == "" { None } else { Some(s[0]) })?
+    Some(c)
+  }
+  assert first_char("fif") == Some("f")
+  assert first_char("") == None
+}
+
+test "defer runs when the function returns, in reverse order" {
+  var log = []
+  fn work() {
+    defer log = log + ["first"]
+    defer log = log + ["second"]
+    log = log + ["body"]
+    42
+  }
+  assert work() == 42
+  assert log == ["body", "second", "first"]
+}
+
+test "defer also runs when an error escapes" {
+  var cleaned = false
+  fn risky() {
+    defer cleaned = true
+    throw "fail"
+  }
+  assert (try risky()) is Err
+  assert cleaned
+}
+
+test "deep recursion raises StackOverflow instead of crashing" {
+  fn deep(n) = 1 + deep(n + 1)
+  let e = try { deep(0) } catch err { err }
+  assert e.kind == "StackOverflow"
+}
+
+test "nested try/catch and rethrow" {
+  fn inner() { throw Error("inner", kind: "ValueError") }
+  let out = try {
+    try { inner() } catch e { throw Error("outer: {e.message}") }
+  } catch e2 { e2.message }
+  assert out == "outer: inner"
+}
+
+test "break and return from inside try blocks" {
+  var n = 0
+  loop {
+    try { n += 1; if n == 3 { break } } catch e { }
+  }
+  assert n == 3
+  fn early() {
+    try { return "inside" } catch e { "caught" }
+  }
+  assert early() == "inside"
+  assert (try { 1 / 0 } catch e { "still works" }) == "still works"
+}

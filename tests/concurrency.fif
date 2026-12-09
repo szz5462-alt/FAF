@@ -1,0 +1,96 @@
+// Green threads, channels, await, sleep and generators
+
+fn square_later(x) {
+  sleep(5)
+  x * x
+}
+
+fn producer(ch, n) {
+  for i in 1..=n { ch.send(i) }
+  ch.close()
+}
+
+fn naturals() {
+  var n = 0
+  loop {
+    yield n
+    n += 1
+  }
+}
+
+fn first_n(gen, k) {
+  var out = []
+  for x in gen {
+    if len(out) >= k { break }
+    out = out + [x]
+  }
+  out
+}
+
+test "spawn and await return the function's result" {
+  let t = spawn square_later(7)
+  assert await t == 49
+}
+
+test "many tasks run concurrently and await collects a list" {
+  let tasks = [spawn square_later(i) for i in 1..=5]
+  assert await tasks == [1, 4, 9, 16, 25]
+}
+
+test "an unbuffered channel hands values from producer to consumer" {
+  let ch = channel()
+  spawn producer(ch, 5)
+  var got = []
+  for v in ch { got = got + [v] }
+  assert got == [1, 2, 3, 4, 5]
+}
+
+test "a buffered channel does not block until it is full" {
+  let ch = channel(3)
+  ch.send("a")
+  ch.send("b")
+  assert ch.recv() == "a"
+  assert ch.recv() == "b"
+}
+
+test "recv on a closed, empty channel returns nil" {
+  let ch = channel(1)
+  ch.close()
+  assert ch.recv() == nil
+}
+
+test "an error in a task is raised again by await" {
+  fn fails() { throw "task failed" }
+  let t = spawn fails()
+  let msg = try { await t } catch e { e.message }
+  assert msg == "task failed"
+}
+
+test "generators are lazy and can be infinite" {
+  assert first_n(naturals(), 5) == [0, 1, 2, 3, 4]
+  fn evens() {
+    for i in 0..10 { if i % 2 == 0 { yield i } }
+  }
+  assert [x for x in evens()] == [0, 2, 4, 6, 8]
+}
+
+test "spawn a block" {
+  var hits = 0
+  let t = spawn { hits += 1; "done" }
+  assert await t == "done"
+  assert hits == 1
+}
+
+test "fibers interleave at sleep(0)" {
+  var log = []
+  fn worker(name) {
+    for i in 0..3 {
+      log = log + ["{name}{i}"]
+      sleep(0)
+    }
+  }
+  let a = spawn worker("a")
+  let b = spawn worker("b")
+  await [a, b]
+  assert log == ["a0", "b0", "a1", "b1", "a2", "b2"]
+}

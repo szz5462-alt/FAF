@@ -240,8 +240,125 @@ class Compiler {
       case 'FnDecl': return this.compileFnDecl(s);
       case 'Test': return this.compileTest(s);
       case 'Assert': return this.compileAssert(s);
+      case 'Struct': return this.compileStruct(s);
+      case 'Enum': return this.compileEnum(s);
+      case 'Trait': return this.compileTrait(s);
+      case 'Impl': return this.compileImpl(s);
+      case 'Defer': return this.compileDefer(s);
       default: return this.fail(`'${s.k}' is not supported yet`, s);
     }
+  }
+
+  // ───────────── types ─────────────
+  compileStruct(s) {
+    const seen = new Set();
+    for (const f of s.fields) {
+      if (seen.has(f.name)) this.fail(`duplicate field '${f.name}' in struct ${s.name}`, f);
+      seen.add(f.name);
+    }
+    const desc = { name: s.name, fields: s.fields.map((f) => ({ name: f.name, mutable: f.mutable, type: f.type ? this.typeSpec(f.type) : null })) };
+    this.emit(OP.STRUCT, this.constant(desc));
+    const top = this.isTopLevel();
+    const slot = top ? -1 : this.addLocal(s.name, {});
+    if (!top) this.emit(OP.GET_LOCAL, slot);
+    const params = s.fields.map((f) => ({ name: f.name, type: f.type, def: f.def, rest: false, pattern: null, line: f.line, col: f.col }));
+    this.compileFunction({ params, body: { k: 'NewInstance', n: s.fields.length, line: s.line }, exprBody: true, line: s.line }, s.name, 'ctor');
+    this.emit(OP.SET_CTOR);
+    for (const m of s.methods) {
+      this.compileFunction(m, `${s.name}.${m.name}`, 'method');
+      this.emit(OP.METHOD, this.constant(m.name));
+    }
+    if (top) this.emit(OP.DEF_GLOBAL, this.module.declare(s.name, false));
+    else this.emit(OP.POP);
+  }
+
+  compileEnum(s) {
+    const desc = {
+      name: s.name,
+      variants: s.variants.map((v) => ({ name: v.name, fields: v.fields, types: v.types.map((t) => (t ? this.typeSpec(t) : null)) })),
+    };
+    this.emit(OP.ENUM, this.constant(desc));
+    const method = (m) => { this.compileFunction(m, `${s.name}.${m.name}`, 'method'); this.emit(OP.METHOD, this.constant(m.name)); };
+    if (this.isTopLevel()) {
+      for (const m of s.methods) method(m);
+      for (const v of s.variants) {
+        this.emit(OP.DUP);
+        this.emit(OP.GET_FIELD, this.constant(v.name));
+        this.emit(OP.DEF_GLOBAL, this.module.declare(v.name, false));
+      }
+      this.emit(OP.DEF_GLOBAL, this.module.declare(s.name, false));
+      return;
+    }
+    const slot = this.addLocal(s.name, {});
+    for (const v of s.variants) {
+      this.emit(OP.GET_LOCAL, slot);
+      this.emit(OP.GET_FIELD, this.constant(v.name));
+      this.addLocal(v.name, {});
+    }
+    for (const m of s.methods) { this.emit(OP.GET_LOCAL, slot); method(m); this.emit(OP.POP); }
+  }
+
+  compileTrait(s) {
+    const required = s.methods.filter((m) => !m.body).map((m) => m.name);
+    this.emit(OP.TRAIT, this.constant({ name: s.name, required }));
+    const top = this.isTopLevel();
+    const slot = top ? -1 : this.addLocal(s.name, {});
+    for (const m of s.methods) {
+      if (!m.body) continue;
+      if (!top) this.emit(OP.GET_LOCAL, slot);
+      this.compileFunction(m, `${s.name}.${m.name}`, 'method');
+      this.emit(OP.METHOD, this.constant(m.name));
+      if (!top) this.emit(OP.POP);
+    }
+    if (top) this.emit(OP.DEF_GLOBAL, this.module.declare(s.name, false));
+  }
+
+  compileImpl(s) {
+    this.compileExpr(s.target);
+    for (const m of s.methods) {
+      this.compileFunction(m, `${s.target.name}.${m.name}`, 'method');
+      this.emit(OP.METHOD, this.constant(m.name));
+    }
+    if (s.trait) { this.compileExpr(s.trait); this.emit(OP.IMPL_TRAIT); }
+    this.emit(OP.POP);
+  }
+
+  compileDefer(s) {
+    if (!this.fs.enclosing) this.fail("'defer' can only be used inside a function", s);
+    const isBlock = s.body.k === 'Block';
+    this.compileFunction({ params: [], body: s.body, exprBody: !isBlock, line: s.line }, '<defer>', 'lambda');
+    this.emit(OP.DEFER);
+  }
+
+  typeSpec(t) {
+    switch (t.k) {
+      case 'TName': {
+        const spec = Object.assign({ k: 'name', name: t.name }, this.typeRef(t.name, t));
+        if (t.args && t.args.length) {
+          if ((t.name === 'List' || t.name === 'Set') && t.args.length === 1) spec.elem = this.typeSpec(t.args[0]);
+          else if (t.name === 'Map' && t.args.length === 2) { spec.key = this.typeSpec(t.args[0]); spec.val = this.typeSpec(t.args[1]); }
+          else this.fail('only List[T], Set[T] and Map[K, V] take type parameters', t);
+        }
+        return spec;
+      }
+      case 'TOpt': return { k: 'opt', inner: this.typeSpec(t.inner) };
+      case 'TUnion': return { k: 'union', items: t.items.map((x) => this.typeSpec(x)) };
+    }
+    return this.fail('invalid type', t);
+  }
+
+  typeRef(name, node) {
+    let gi = this.module.names.get(name);
+    if (gi !== undefined) return { mod: this.module, idx: gi };
+    gi = this.builtins.names.get(name);
+    if (gi !== undefined) return { mod: this.builtins, idx: gi };
+    if (!this.strict) return { mod: this.module, idx: this.module.declare(name, false) };
+    return this.fail(`unknown type '${name}'${this.suggest(name)}`, node, 'NameError');
+  }
+
+  compileTypeValue(t) {
+    if (t.k === 'TName' && !(t.args && t.args.length)) return this.emitGet(this.resolve(t.name, t));
+    return this.emit(OP.CONST, this.constant(this.typeSpec(t)));
   }
 
   hoist(stmts) {
@@ -258,8 +375,10 @@ class Compiler {
   compileLet(s) {
     const p = s.pattern;
     if (p.k === 'PBind' && !p.type) {
+      const ts = s.type ? this.typeSpec(s.type) : null;
       if (s.value) this.compileExpr(s.value, false, p.name); else this.emit(OP.NIL);
-      this.defineName(p.name, { mutable: s.mutable });
+      if (ts && s.value) this.emit(OP.CHECK_TYPE, this.constant(ts), this.constant(`variable '${p.name}'`));
+      this.defineName(p.name, { mutable: s.mutable, type: ts });
       return;
     }
     if (p.k === 'PWild' && !p.type) { this.compileExpr(s.value); this.emit(OP.POP); return; }
@@ -377,6 +496,14 @@ class Compiler {
       this.emit(OP.POP);
       this.patch(j + 1);
     }
+    // run-time checked type annotations
+    for (let i = first, s = 1; i < params.length; i++, s++) {
+      const prm = params[i];
+      if (!prm.type || prm.rest) continue;
+      const ts = this.typeSpec(prm.type);
+      this.emit(OP.CHECK_LOCAL, s, this.constant(ts), this.constant(`argument '${prm.name || '?'}' of ${name}()`));
+    }
+    if (node.retType) proto.retType = this.typeSpec(node.retType);
     // destructuring parameters
     for (let i = first, s = 1; i < params.length; i++, s++) {
       const prm = params[i];
@@ -457,8 +584,87 @@ class Compiler {
       case 'Continue': return this.compileContinue(n);
       case 'Return': return this.compileReturn(n);
       case 'Assign': return this.compileAssign(n);
+      case 'Is':
+        this.compileExpr(n.expr);
+        this.compileTypeValue(n.type);
+        this.emit(OP.IS);
+        if (n.negate) this.emit(OP.NOT);
+        return;
+      case 'Throw': {
+        const sp0 = this.fs.sp;
+        this.compileExpr(n.value);
+        this.emit(OP.THROW);
+        this.fs.sp = sp0 + 1;
+        return;
+      }
+      case 'TryCatch': return this.compileTryCatch(n, tail);
+      case 'TryResult': return this.compileTryResult(n);
+      case 'Spawn': return this.compileSpawn(n);
+      case 'Await': this.compileExpr(n.expr); return this.emit(OP.AWAIT);
+      case 'Yield':
+        if (!this.fs.enclosing) this.fail("'yield' can only be used inside a function", n);
+        this.fs.proto.isGenerator = true;
+        if (n.value) this.compileExpr(n.value); else this.emit(OP.NIL);
+        return this.emit(OP.YIELD);
+      case 'NewInstance':
+        for (let i = 1; i <= n.n; i++) this.emit(OP.GET_LOCAL, i);
+        return this.emit(OP.NEW_INSTANCE, n.n);
       default: return this.fail(`'${n.k}' is not supported yet`, n);
     }
+  }
+
+  compileTryCatch(n, tail) {
+    const h = this.emit(OP.PUSH_HANDLER, 0);
+    const sp0 = this.fs.sp;
+    this.fs.tryDepth++;
+    this.compileBlock(n.body, false);
+    this.fs.tryDepth--;
+    this.emit(OP.POP_HANDLER);
+    const je = this.emit(OP.JUMP, 0);
+    this.patch(h);
+    this.fs.sp = sp0 + 1;
+    this.beginScope();
+    this.addLocal(n.param && n.param !== '_' ? n.param : '$err', {});
+    this.compileBlock(n.handler, tail);
+    this.endScope(true);
+    this.patch(je);
+  }
+
+  // try expr  ==>  Ok(expr), or Err(error) if it throws
+  compileTryResult(n) {
+    const ok = this.resolve('Ok', n), err = this.resolve('Err', n);
+    const h = this.emit(OP.PUSH_HANDLER, 0);
+    const sp0 = this.fs.sp;
+    this.emitGet(ok);
+    this.fs.tryDepth++;
+    this.compileExpr(n.expr);
+    this.fs.tryDepth--;
+    this.emit(OP.CALL, 1);
+    this.emit(OP.POP_HANDLER);
+    const je = this.emit(OP.JUMP, 0);
+    this.patch(h);
+    this.fs.sp = sp0 + 1;
+    this.emitGet(err);
+    this.emit(OP.SWAP);
+    this.emit(OP.CALL, 1);
+    this.patch(je);
+  }
+
+  compileSpawn(n) {
+    if (n.body) {
+      this.compileFunction({ params: [], body: n.body, exprBody: false, line: n.line }, '<spawn>', 'lambda');
+      this.emit(OP.SPAWN, 0);
+      return;
+    }
+    const c = n.call;
+    if (c.k === 'Call' && !c.optional && !c.args.some((a) => a.k === 'Spread' || a.k === 'Named')) {
+      this.compileExpr(c.callee);
+      for (const a of c.args) this.compileExpr(a);
+      this.emit(OP.SPAWN, c.args.length);
+      return;
+    }
+    this.compileExpr(c);
+    this.emit(OP.SPAWN, 0);
   }
 
   compileInterp(n) {
@@ -837,7 +1043,7 @@ class Compiler {
     const jf = () => fail.push(this.emit(OP.JUMP_IF_FALSE, 0));
     switch (p.k) {
       case 'PWild': case 'PBind':
-        if (p.type) this.fail('type patterns are not supported yet', p);
+        if (p.type) { this.emitPath(path); this.emit(OP.TEST_TYPE, this.constant(this.typeSpec(p.type))); jf(); }
         return;
       case 'PLit':
         this.emitPath(path); this.emitConst(p.value); this.emit(OP.EQ); jf();
@@ -864,7 +1070,13 @@ class Compiler {
         }
         return;
       case 'PCtor':
-        this.fail('constructor patterns are not supported yet', p);
+        this.emitPath(path); this.compileValuePath(p.path, p); this.emit(OP.TEST_TYPEVAL); jf();
+        p.args.forEach((a, i) => this.compileTests(a, this.sub(path, OP.PATH_PAYLOAD, i), fail));
+        for (const nm of p.named) {
+          const k = this.constant(nm.name);
+          this.emitPath(path); this.emit(OP.TEST_HAS_FIELD, k); jf();
+          this.compileTests(nm.pattern, this.sub(path, OP.GET_FIELD, k), fail);
+        }
         return;
       default:
         this.fail(`internal: unexpected pattern ${p.k}`, p);
@@ -966,8 +1178,16 @@ class Compiler {
         this.emit(OP.SLICE, flags);
         return;
       }
-      case 'Try':
-        return this.fail("the '?' operator is not supported yet", n);
+      case 'Try': {
+        // value? : unwrap Ok/Some, otherwise return the Err/None from the current function
+        this.compileChainObj(n.expr, jumps);
+        const j = this.emit(OP.TRY_UNWRAP, 0);
+        const sp1 = this.fs.sp;
+        this.emit(OP.RETURN);
+        this.patch(j);
+        this.fs.sp = sp1;
+        return;
+      }
       case 'Call':
         return this.compileCall(n, jumps, tail);
     }

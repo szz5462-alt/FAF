@@ -3,7 +3,7 @@
 const V = require('./values');
 const { OP } = require('./opcodes');
 const {
-  UNDEF, DONE, BLOCK, FifError, FifThrow, FifExit, Closure, Upvalue, Native, BoundMethod, BuiltinType,
+  UNDEF, DONE, BLOCK, CLOSED, FifError, FifThrow, FifExit, Closure, Upvalue, Native, BoundMethod, BuiltinType,
   StructType, Instance, EnumType, Variant, EnumValue, Trait, Range, Module, Channel, Task, Generator, typeName,
 } = V;
 
@@ -169,6 +169,11 @@ class VM {
       if (!callee.fields.length) throw new FifError('TypeError', `${callee.name} takes no values`);
       if (args.length !== callee.fields.length || args.includes(UNDEF)) {
         throw new FifError('TypeError', `${callee.name}(${callee.fields.join(', ')}) needs ${callee.fields.length} value(s) but got ${args.length}`);
+      }
+      if (callee.types) {
+        callee.types.forEach((ts, i) => {
+          if (ts && !this.checkType(args[i], ts)) throw this.typeError(`field '${callee.fields[i]}' of ${callee.name}`, ts, args[i]);
+        });
       }
       stack[at] = new EnumValue(callee, args);
       fiber.sp = at + 1;
@@ -473,13 +478,183 @@ class VM {
     return f;
   }
 
+  // Find a handler for a thrown value, running deferred blocks of every frame it leaves.
   unwind(fiber, value) {
-    const frames = fiber.frames;
+    const frames = fiber.frames, hs = fiber.handlers;
     for (;;) {
-      if (!frames.length) return UNW_DEAD;
-      const top = this.popFrame(fiber);
+      const fi = frames.length - 1;
+      if (fi < 0) return UNW_DEAD;
+      const top = frames[fi];
+      if (hs.length && hs[hs.length - 1].frameIndex === fi) {
+        const h = hs.pop();
+        this.closeUpvalues(fiber, h.sp);
+        fiber.sp = h.sp;
+        fiber.stack[fiber.sp++] = value;
+        top.ip = h.ip;
+        return UNW_HANDLED;
+      }
+      if (top.defers !== null && top.defers.length) {
+        top.pendingKind = 2;
+        top.pending = value;
+        this.startDefer(fiber, top);
+        return UNW_HANDLED;
+      }
+      this.popFrame(fiber);
       if (top.boundary) throw new FifThrow(value);
+      if (top.deferCall) {
+        const parent = frames[frames.length - 1];
+        parent.pendingKind = 2;
+        parent.pending = value;
+      }
     }
+  }
+
+  // Call the most recently deferred block of `frame` (the top frame).
+  startDefer(fiber, frame) {
+    const fi = fiber.frames.length - 1, hs = fiber.handlers;
+    while (hs.length && hs[hs.length - 1].frameIndex >= fi) hs.pop();
+    const d = frame.defers.pop();
+    const at = fiber.sp;
+    fiber.stack[at] = d;
+    fiber.sp = at + 1;
+    const r = this.callValue(fiber, d, 0, null, false);
+    if (r !== 1) throw new FifError('InternalError', 'a deferred block must be a fif function');
+    fiber.frames[fiber.frames.length - 1].deferCall = true;
+  }
+
+  resumeGenerator(gen) {
+    if (gen.state === 'done') return DONE;
+    if (gen.state === 'running') throw new FifError('Error', `generator ${gen.name} is already running`);
+    gen.state = 'running';
+    this.nest++;
+    let st;
+    try {
+      st = this.execute(gen.fiber, true);
+    } catch (e) {
+      gen.state = 'done';
+      throw e;
+    } finally {
+      this.nest--;
+    }
+    if (st === ST_YIELD) { gen.state = 'suspended'; return this.yielded; }
+    gen.state = 'done';
+    return DONE;
+  }
+
+  // ───────────── channels ─────────────
+  chanTryRecv(ch) {
+    if (ch.buffer.length) {
+      const v = ch.buffer.shift();
+      if (ch.sendq.length) { const s = ch.sendq.shift(); ch.buffer.push(s.value); this.wake(s.fiber, null); }
+      return v;
+    }
+    if (ch.sendq.length) { const s = ch.sendq.shift(); this.wake(s.fiber, null); return s.value; }
+    return undefined;
+  }
+
+  // returns a value, CLOSED, or BLOCK (after registering the fiber as a waiting receiver)
+  chanRecvIter(fiber, ch) {
+    if (fiber.mailbox !== undefined) { const v = fiber.mailbox; fiber.mailbox = undefined; return v; }
+    const r = this.chanTryRecv(ch);
+    if (r !== undefined) return r;
+    if (ch.closed) return CLOSED;
+    if (this.nest > 0) throw this.blockError();
+    ch.recvq.push(fiber);
+    return BLOCK;
+  }
+
+  chanRecv(fiber, ch) {
+    const r = this.chanRecvIter(fiber, ch);
+    return r === CLOSED ? null : r;
+  }
+
+  chanSend(fiber, ch, v) {
+    if (fiber.mailbox !== undefined) {
+      const m = fiber.mailbox;
+      fiber.mailbox = undefined;
+      if (m === CLOSED) throw new FifError('ChannelError', 'send on a closed channel');
+      return null;
+    }
+    if (ch.closed) throw new FifError('ChannelError', 'send on a closed channel');
+    if (ch.recvq.length) { this.wake(ch.recvq.shift(), v); return null; }
+    if (ch.buffer.length < ch.cap) { ch.buffer.push(v); return null; }
+    if (this.nest > 0) throw this.blockError();
+    ch.sendq.push({ fiber, value: v });
+    return BLOCK;
+  }
+
+  chanClose(ch) {
+    ch.closed = true;
+    for (const f of ch.recvq) this.wake(f, CLOSED);
+    ch.recvq = [];
+    for (const s of ch.sendq) this.wake(s.fiber, CLOSED);
+    ch.sendq = [];
+  }
+
+  // ───────────── types ─────────────
+  checkType(v, s) {
+    switch (s.k) {
+      case 'name': {
+        const T = s.mod.globals[s.idx];
+        if (T === UNDEF || T === undefined) throw new FifError('NameError', `type '${s.name}' is not defined yet`);
+        if (!this.isType(v, T)) return false;
+        if (s.elem && (Array.isArray(v) || v instanceof Set)) { for (const x of v) if (!this.checkType(x, s.elem)) return false; }
+        if (s.key && v instanceof Map) { for (const [k, x] of v) if (!this.checkType(k, s.key) || !this.checkType(x, s.val)) return false; }
+        return true;
+      }
+      case 'opt': return v === null || this.checkType(v, s.inner);
+      case 'union': for (const it of s.items) if (this.checkType(v, it)) return true; return false;
+    }
+    return false;
+  }
+
+  typeSpecStr(s) {
+    switch (s.k) {
+      case 'name': return s.name + (s.elem ? `[${this.typeSpecStr(s.elem)}]` : s.key ? `[${this.typeSpecStr(s.key)}, ${this.typeSpecStr(s.val)}]` : '');
+      case 'opt': return (s.inner.k === 'union' ? `(${this.typeSpecStr(s.inner)})` : this.typeSpecStr(s.inner)) + '?';
+      case 'union': return s.items.map((i) => this.typeSpecStr(i)).join(' | ');
+    }
+    return '?';
+  }
+
+  typeError(ctx, spec, v) {
+    let shown;
+    try { shown = this.repr(v); } catch (e) { shown = typeName(v); }
+    if (shown.length > 40) shown = shown.slice(0, 37) + '...';
+    return new FifError('TypeError', `${ctx} must be ${this.typeSpecStr(spec)}, got ${typeName(v)} ${shown}`);
+  }
+
+  addMethod(T, name, m) {
+    if (T instanceof StructType || T instanceof EnumType || T instanceof BuiltinType) { T.methods.set(name, m); return; }
+    if (T instanceof Trait) { T.defaults.set(name, m); return; }
+    throw new FifError('TypeError', `cannot add methods to ${typeName(T)} ${this.repr(T)}`);
+  }
+
+  makeEnum(d) {
+    const E = new EnumType(d.name);
+    for (const vd of d.variants) {
+      const v = new Variant(E, vd.name, vd.fields);
+      if (vd.types && vd.types.some(Boolean)) v.types = vd.types;
+      if (!vd.fields.length) v.unit = new EnumValue(v, []);
+      E.variants.set(vd.name, v);
+    }
+    return E;
+  }
+
+  implTrait(T, tr) {
+    if (!(tr instanceof Trait)) throw new FifError('TypeError', `${this.repr(tr)} is not a trait`);
+    if (!(T instanceof StructType || T instanceof EnumType || T instanceof BuiltinType)) throw new FifError('TypeError', `cannot implement a trait for ${this.repr(T)}`);
+    for (const r of tr.required) {
+      if (!T.methods.has(r) && !(T.natives && T.natives.has(r))) throw new FifError('TypeError', `${T.name} must define '${r}' to implement ${tr.name}`);
+    }
+    for (const [k, m] of tr.defaults) if (!T.methods.has(k)) T.methods.set(k, m);
+    T.traits.add(tr);
+  }
+
+  fnName(v) {
+    if (v instanceof Closure) return v.proto.name;
+    if (v instanceof Native || v instanceof BoundMethod) return v.name;
+    return 'task';
   }
 
   // ───────────── interpreter ─────────────
@@ -754,17 +929,133 @@ class VM {
             case OP.RETURN: {
               let result = stack[--sp];
               fiber.sp = sp;
-              const done = this.popFrame(fiber);
-              sp = fiber.sp;
-              if (done.boundary) { this.retval = result; return ST_BOUNDARY; }
-              if (frames.length === 0) { fiber.result = result; return ST_DONE; }
-              stack[sp++] = result;
-              fiber.sp = sp;
+              for (;;) {
+                if (frame.pendingKind === 0) {
+                  const rt = closure.proto.retType;
+                  if (rt !== null && !this.checkType(result, rt)) { frame.ip = ip; throw this.typeError(`the return value of ${closure.proto.name}()`, rt, result); }
+                }
+                if (frame.defers !== null && frame.defers.length) {
+                  frame.pendingKind = 1;
+                  frame.pending = result;
+                  frame.ip = ip;
+                  this.startDefer(fiber, frame);
+                  break;
+                }
+                const done = this.popFrame(fiber);
+                sp = fiber.sp;
+                if (done.deferCall) {
+                  // a deferred block finished: continue the parent's pending return or throw
+                  frame = frames[frames.length - 1];
+                  closure = frame.closure; ip = frame.ip;
+                  if (frame.pendingKind === 2) throw new FifThrow(frame.pending);
+                  result = frame.pending;
+                  continue;
+                }
+                if (done.boundary) { this.retval = result; return ST_BOUNDARY; }
+                if (frames.length === 0) { fiber.result = result; return ST_DONE; }
+                stack[sp++] = result;
+                fiber.sp = sp;
+                break;
+              }
               frame = frames[frames.length - 1];
               closure = frame.closure; code = closure.proto.code; consts = closure.proto.consts;
-              globals = closure.proto.module.globals; base = frame.base; ip = frame.ip;
+              globals = closure.proto.module.globals; base = frame.base; ip = frame.ip; sp = fiber.sp;
               break;
             }
+            case OP.CHECK_TYPE: {
+              const ts = consts[code[ip++]], ctx = consts[code[ip++]], v = stack[sp - 1];
+              if (!this.checkType(v, ts)) { frame.ip = ip; fiber.sp = sp; throw this.typeError(ctx, ts, v); }
+              break;
+            }
+            case OP.CHECK_LOCAL: {
+              const v = stack[base + code[ip++]], ts = consts[code[ip++]], ctx = consts[code[ip++]];
+              if (!this.checkType(v, ts)) { frame.ip = ip; fiber.sp = sp; throw this.typeError(ctx, ts, v); }
+              break;
+            }
+            case OP.TEST_TYPE: { const ts = consts[code[ip++]]; stack[sp - 1] = this.checkType(stack[sp - 1], ts); break; }
+            case OP.IS: { const T = stack[--sp]; stack[sp - 1] = this.isType(stack[sp - 1], T); break; }
+            case OP.PATH_PAYLOAD: {
+              const i = code[ip++], v = stack[sp - 1], vals = v.values;
+              if (i >= vals.length) throw new FifError('MatchError', `the pattern has more fields than ${v instanceof EnumValue ? v.variant.name : v.type.name}`);
+              stack[sp - 1] = vals[i];
+              break;
+            }
+            case OP.STRUCT: { const d = consts[code[ip++]]; stack[sp++] = new StructType(d.name, d.fields); break; }
+            case OP.SET_CTOR: { const c = stack[--sp], T = stack[sp - 1]; T.ctor = c; c.ownerType = T; break; }
+            case OP.METHOD: { const name = consts[code[ip++]], m = stack[--sp]; this.addMethod(stack[sp - 1], name, m); break; }
+            case OP.NEW_INSTANCE: {
+              const n = code[ip++];
+              const vals = stack.slice(sp - n, sp);
+              sp -= n;
+              stack[sp++] = new Instance(closure.ownerType, vals);
+              break;
+            }
+            case OP.ENUM: { const d = consts[code[ip++]]; stack[sp++] = this.makeEnum(d); break; }
+            case OP.TRAIT: { const d = consts[code[ip++]]; stack[sp++] = new Trait(d.name, d.required); break; }
+            case OP.IMPL_TRAIT: { const tr = stack[--sp]; this.implTrait(stack[sp - 1], tr); break; }
+            case OP.THROW: {
+              let v = stack[--sp];
+              frame.ip = ip; fiber.sp = sp;
+              if (typeof v === 'string') v = this.makeError('Error', v, this.traceOf(fiber));
+              else if (v instanceof Instance && v.type === this.errorType && Array.isArray(v.values[2]) && !v.values[2].length) v.values[2] = this.traceOf(fiber);
+              throw new FifThrow(v);
+            }
+            case OP.PUSH_HANDLER: fiber.handlers.push({ frameIndex: frames.length - 1, sp, ip: code[ip++] }); break;
+            case OP.POP_HANDLER: fiber.handlers.pop(); break;
+            case OP.TRY_UNWRAP: {
+              const v = stack[sp - 1];
+              if (v instanceof EnumValue) {
+                const vr = v.variant;
+                if (vr === this.vOk || vr === this.vSome) { stack[sp - 1] = v.values[0]; ip = code[ip]; break; }
+                if (vr === this.vErr || vr === this.vNone) { ip++; break; }
+              } else if (v === null) { ip++; break; }
+              frame.ip = ip; fiber.sp = sp;
+              throw new FifError('TypeError', `the ? operator needs a Result or an Option, got ${typeName(v)}`);
+            }
+            case OP.SPAWN: {
+              const argc = code[ip++], at = sp - argc - 1;
+              const f = new Fiber(this.fnName(stack[at]));
+              for (let i = 0; i <= argc; i++) f.stack[i] = stack[at + i];
+              f.sp = argc + 1;
+              f.startArgc = argc;
+              const task = new Task(f.name);
+              task.fiber = f;
+              f.task = task;
+              sp = at;
+              stack[sp++] = task;
+              this.ready(f);
+              break;
+            }
+            case OP.AWAIT: {
+              const t = stack[sp - 1];
+              let pending = null;
+              if (t instanceof Task) pending = t.done ? null : t;
+              else if (Array.isArray(t)) pending = t.find((x) => x instanceof Task && !x.done) || null;
+              else break;
+              if (pending) {
+                if (this.nest > 0) { frame.ip = ip; fiber.sp = sp; throw this.blockError(); }
+                pending.waiters.push(fiber);
+                frame.ip = ip - 1; fiber.sp = sp;
+                return ST_BLOCKED;
+              }
+              const one = (x) => {
+                if (!(x instanceof Task)) return x;
+                x.awaited = true;
+                if (x.failed) { frame.ip = ip; fiber.sp = sp; throw new FifThrow(x.error); }
+                return x.value;
+              };
+              stack[sp - 1] = t instanceof Task ? one(t) : t.map(one);
+              break;
+            }
+            case OP.YIELD: {
+              if (!fiber.isGen) throw new FifError('Error', 'yield can only run inside a generator');
+              const v = stack[sp - 1];
+              stack[sp - 1] = null;
+              frame.ip = ip; fiber.sp = sp;
+              this.yielded = v;
+              return ST_YIELD;
+            }
+            case OP.DEFER: { const c = stack[--sp]; (frame.defers || (frame.defers = [])).push(c); break; }
             case OP.BUILD_LIST: {
               const n = code[ip++];
               const arr = n ? stack.slice(sp - n, sp) : [];
@@ -834,6 +1125,17 @@ class VM {
                 break;
               }
               frame.ip = ip; fiber.sp = sp;
+              if (it instanceof GenIter) {
+                const v = this.resumeGenerator(it.g);
+                if (v === DONE) ip = target; else stack[sp++] = v;
+                break;
+              }
+              if (it instanceof ChanIter) {
+                const v = this.chanRecvIter(fiber, it.c);
+                if (v === BLOCK) { frame.ip = ip - 2; return ST_BLOCKED; }
+                if (v === CLOSED) ip = target; else stack[sp++] = v;
+                break;
+              }
               throw new FifError('TypeError', 'internal: unknown iterator');
             }
             case OP.TEST_LIST: {
@@ -1130,6 +1432,7 @@ class VM {
     if (T instanceof Variant) return v instanceof EnumValue && v.variant === T;
     if (T instanceof EnumValue) return v instanceof EnumValue && v.variant === T.variant;
     if (T instanceof Trait) return this.implementsTrait(v, T);
+    if (T !== null && typeof T === 'object' && T.constructor === Object && T.k) return this.checkType(v, T);
     throw new FifError('TypeError', `'is' needs a type on the right, got ${typeName(T)}`);
   }
 
@@ -1284,6 +1587,8 @@ class VM {
     if (typeof v === 'string') return new ListIter(Array.from(v));
     if (v instanceof Map) return new ListIter(Array.from(v, (e) => [e[0], e[1]]));
     if (v instanceof Set) return new ListIter(Array.from(v));
+    if (v instanceof Generator) return new GenIter(v);
+    if (v instanceof Channel) return new ChanIter(v);
     if (v instanceof Instance || v instanceof EnumValue) {
       const m = this.findMethod(v, 'iter');
       if (m) return this.makeIter(this.callMethodSync(v, m, []));
@@ -1297,6 +1602,15 @@ class VM {
     if (v instanceof Range) { const n = v.length, out = new Array(n); for (let i = 0; i < n; i++) out[i] = v.start + i * v.step; return out; }
     if (v instanceof Map) return Array.from(v, (e) => [e[0], e[1]]);
     if (v instanceof Set) return Array.from(v);
+    if (v instanceof Generator) {
+      const out = [];
+      for (;;) {
+        const x = this.resumeGenerator(v);
+        if (x === DONE) return out;
+        out.push(x);
+        if (out.length > 1e7) throw new FifError('ValueError', 'generator produced more than 10 million values — is it infinite? use .take(n)');
+      }
+    }
     if (v instanceof Instance || v instanceof EnumValue) {
       const m = this.findMethod(v, 'iter');
       if (m) return this.toArray(this.callMethodSync(v, m, []));

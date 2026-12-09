@@ -1,0 +1,142 @@
+// Structs, enums, traits, impl, operator methods, type annotations
+
+struct Point {
+  x: Num
+  y: Num = 0
+  fn +(self, o) = Point(self.x + o.x, self.y + o.y)
+  fn len(self) = (self.x ** 2 + self.y ** 2) ** 0.5
+  fn origin() = Point(0, 0)
+}
+
+struct Counter {
+  var count = 0
+  fn tick(self) {
+    self.count += 1
+    self
+  }
+}
+
+enum Shape {
+  Circle(r)
+  Rect(w, h)
+  Dot
+  fn area(self) = match self {
+    Circle(r) => 3 * r * r
+    Rect(w, h) => w * h
+    Dot => 0
+  }
+}
+
+trait Describe {
+  fn name(self)
+  fn describe(self) = "I am {self.name()}"
+}
+
+impl Describe for Point {
+  fn name(self) = "point"
+}
+
+impl Str {
+  fn shout(self) = self + "!"
+}
+
+test "structs: construction, defaults, named arguments and methods" {
+  let p = Point(3, 4)
+  assert p.x == 3 and p.y == 4
+  assert p.len() == 5
+  assert Point(1).y == 0
+  assert Point(y: 2, x: 1) == Point(1, 2)
+  assert Point.origin() == Point(0, 0)
+}
+
+test "operator methods" {
+  assert Point(1, 2) + Point(3, 4) == Point(4, 6)
+}
+
+test "fields are immutable unless declared var" {
+  let c = Counter()
+  c.tick().tick()
+  assert c.count == 2
+  let p = Point(1, 2)
+  let msg = try { p.x = 5 } catch e { e.message }
+  assert "immutable" in msg
+}
+
+test "enums with payloads and pattern matching" {
+  assert Circle(2).area() == 12
+  assert Rect(2, 3).area() == 6
+  assert Dot.area() == 0
+  assert Shape.Rect(1, 1) == Rect(1, 1)
+  let label = match Rect(2, 2) {
+    Circle(_) => "c"
+    Rect(w, h) if w == h => "square"
+    _ => "other"
+  }
+  assert label == "square"
+}
+
+test "traits with default methods" {
+  assert Point(1, 1).describe() == "I am point"
+  assert Point(1, 1) is Describe
+  assert not (Circle(1) is Describe)
+}
+
+test "extension methods on built-in types" {
+  assert "hi".shout() == "hi!"
+}
+
+test "is checks against built-in, struct, enum and union types" {
+  assert 5 is Int
+  assert 5.5 is Float
+  assert "s" is Str
+  assert nil is Nil
+  assert Point(1, 2) is Point
+  assert Circle(1) is Shape
+  assert Circle(1) is Circle
+  assert Dot is Dot
+  assert 5 is Int | Str
+  assert nil is Int?
+  assert "x" is not Int
+}
+
+test "type patterns in match" {
+  fn kind(v) = match v {
+    n: Int => "int {n}"
+    _: Str => "str"
+    _ => "other"
+  }
+  assert kind(3) == "int 3"
+  assert kind("x") == "str"
+  assert kind([]) == "other"
+}
+
+test "annotated parameters are checked at run time" {
+  fn add(a: Int, b: Int) -> Int = a + b
+  assert add(1, 2) == 3
+  let msg = try { add(1, "2") } catch e { e.message }
+  assert "must be Int" in msg
+  fn total(xs: List[Int]) = len(xs)
+  assert total([1, 2]) == 2
+  let msg2 = try { total([1, "x"]) } catch e { e.message }
+  assert "List[Int]" in msg2
+}
+
+test "annotated return types are checked" {
+  fn bad() -> Str = 42
+  let msg = try { bad() } catch e { e.message }
+  assert "return value" in msg
+}
+
+test "annotated variables are checked on assignment" {
+  var n: Int = 1
+  n = 2
+  let msg = try { n = "three" } catch e { e.message }
+  assert "variable 'n'" in msg
+}
+
+test "map and struct destructuring patterns" {
+  let {x, y} = Point(5, 6)
+  assert x == 5 and y == 6
+  let {name, age: a} = {name: "Ali", age: 30}
+  assert name == "Ali" and a == 30
+}

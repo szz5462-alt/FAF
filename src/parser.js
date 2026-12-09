@@ -16,6 +16,14 @@ class Parser {
     this.file = file || '<main>';
     this.toks = new Lexer(src, this.file, line0, col0).tokenize();
     this.i = 0;
+    this.noArrow = false;   // true while parsing a match guard: `x =>` ends the guard, it is not a lambda
+  }
+
+  // run fn with lambda detection re-enabled (inside brackets a guard cannot end)
+  nested(fn) {
+    const saved = this.noArrow;
+    this.noArrow = false;
+    try { return fn(); } finally { this.noArrow = saved; }
   }
 
   // ───────────── token helpers ─────────────
@@ -498,8 +506,8 @@ class Parser {
   parsePostfix(e) {
     for (;;) {
       const t = this.tok;
-      if (this.is('(')) { this.next(); e = this.node('Call', t, { callee: e, args: this.parseArgs(), optional: false }); continue; }
-      if (this.is('[')) { this.next(); e = this.parseIndexRest(e, t, false); continue; }
+      if (this.is('(')) { this.next(); e = this.node('Call', t, { callee: e, args: this.nested(() => this.parseArgs()), optional: false }); continue; }
+      if (this.is('[')) { this.next(); e = this.nested(() => this.parseIndexRest(e, t, false)); continue; }
       if (this.is('.')) { this.next(); e = this.node('Field', t, { obj: e, name: this.parseMemberName(), optional: false }); continue; }
       if (this.is('?.')) {
         this.next();
@@ -562,20 +570,20 @@ class Parser {
       case 'str': this.next(); return this.node('Str', t, { v: t.v });
       case 'istr': this.next(); return this.parseInterp(t);
       case 'id':
-        if (this.is('=>', this.peekTok())) return this.parseLambdaSingle();
+        if (!this.noArrow && this.is('=>', this.peekTok())) return this.parseLambdaSingle();
         this.next();
         return this.node('Ident', t, { name: t.v });
       case 'kw': return this.parseKeywordExpr(t);
       case 'op':
         if (t.v === '(') {
-          if (this.isLambdaAhead()) return this.parseLambdaParen();
+          if (!this.noArrow && this.isLambdaAhead()) return this.parseLambdaParen();
           this.next();
-          const e = this.parseExpr();
+          const e = this.nested(() => this.parseExpr());
           this.expect(')', 'to close the parenthesis');
           return e;
         }
-        if (t.v === '[') return this.parseListLiteral();
-        if (t.v === '{') return this.parseMapLiteral();
+        if (t.v === '[') return this.nested(() => this.parseListLiteral());
+        if (t.v === '{') return this.nested(() => this.parseMapLiteral());
         break;
       case 'nl': return this.fail('unexpected end of line — an expression was expected here');
       case 'eof': return this.fail('unexpected end of input — an expression was expected');
@@ -724,7 +732,11 @@ class Parser {
       if (this.tok.t === 'eof') this.fail("unexpected end of input — the match is missing a '}'");
       const at = this.tok;
       const pattern = this.parsePattern();
-      const guard = this.accept('if') ? this.parseExpr() : null;
+      let guard = null;
+      if (this.accept('if')) {
+        this.noArrow = true;
+        try { guard = this.parseExpr(); } finally { this.noArrow = false; }
+      }
       this.expect('=>', 'after the match pattern');
       const body = this.is('{') ? this.parseBlock() : this.parseExprOrAssign();
       arms.push({ pattern, guard, body, line: at.line });
