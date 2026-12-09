@@ -35,11 +35,15 @@ const DEFS = [
   ['ASSERT_FAIL', 2, (a, b) => -(b + 1)], ['TEST_REGISTER', 1, -1], ['IMPORT', 1, 1],
 ];
 
-const OP = Object.create(null);
+const OP = {};
 const NAMES = [];
 const NARGS = [];
 const EFFECT = [];
 DEFS.forEach(([name, nargs, eff], i) => { OP[name] = i; NAMES[i] = name; NARGS[i] = nargs; EFFECT[i] = eff; });
+// force fast (non-dictionary) properties so `case OP.X:` is cheap
+function FastProps() {}
+FastProps.prototype = OP;
+new FastProps();
 
 function effectOf(op, a, b, c) {
   const e = EFFECT[op];

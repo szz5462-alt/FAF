@@ -1,0 +1,151 @@
+// Core language: functions, closures, numbers, control flow, collections
+
+fn fib(n) = if n < 2 { n } else { fib(n - 1) + fib(n - 2) }
+fn double(x) = x * 2
+fn add(x, y) = x + y
+
+test "recursion: fib(20) is 6765" {
+  assert fib(20) == 6765
+}
+
+test "closures keep their own state" {
+  fn counter() {
+    var n = 0
+    () => { n += 1; n }
+  }
+  let a = counter()
+  let b = counter()
+  a()
+  a()
+  assert a() == 3
+  assert b() == 1
+}
+
+test "integers never overflow" {
+  assert 2 ** 100 == 1267650600228229401496703205376
+  assert 9007199254740993 - 1 == 9007199254740992
+  assert (2 ** 64) ~/ (2 ** 32) == 4294967296
+  assert 2 ** 64 * 0 == 0
+}
+
+test "division, floor division and modulo" {
+  assert 7 / 2 == 3.5
+  assert 7 ~/ 2 == 3
+  assert -7 ~/ 2 == -4
+  assert -7 % 3 == 2
+}
+
+test "if, match and do-blocks are expressions" {
+  let x = 5
+  let kind = if x > 3 { "big" } else { "small" }
+  assert kind == "big"
+  let word = match x { 0 => "zero", 1..=4 => "few", _ => "many" }
+  assert word == "many"
+  let v = do { let a = 2; a * 21 }
+  assert v == 42
+}
+
+test "loop returns the value given to break" {
+  var i = 0
+  let found = loop { i += 1; if i * i > 50 { break i } }
+  assert found == 8
+}
+
+test "while, for, continue and ranges" {
+  var total = 0
+  for i in 0..10 {
+    if i % 2 == 1 { continue }
+    total += i
+  }
+  assert total == 20
+  var n = 0
+  while n < 5 { n += 1 }
+  assert n == 5
+}
+
+test "comprehensions with filters and nested loops" {
+  assert [x for x in 0..10 if x % 2 == 0] == [0, 2, 4, 6, 8]
+  assert [[a, b] for a in 1..=2 for b in 1..=2] == [[1, 1], [1, 2], [2, 1], [2, 2]]
+  let squares = {x: x * x for x in 1..=3}
+  assert squares[2] == 4
+}
+
+test "tail calls do not grow the stack" {
+  fn count(n, acc) = if n == 0 { acc } else { count(n - 1, acc + 1) }
+  assert count(200000, 0) == 200000
+}
+
+test "chained comparisons" {
+  let x = 5
+  assert 0 < x < 10
+  assert not (0 < x < 3)
+  assert 1 < 2 <= 2 < 3
+}
+
+test "logic short-circuits and only false and nil are falsy" {
+  assert (0 and "yes") == "yes"
+  assert (nil or "default") == "default"
+  assert (nil ?? 7) == 7
+  assert (false ?? 7) == false
+  var hits = 0
+  fn hit() { hits += 1; true }
+  false and hit()
+  assert hits == 0
+}
+
+test "string interpolation with expressions and format specs" {
+  let name = "fif"
+  let pi = 3.14159
+  assert "hello {name}!" == "hello fif!"
+  assert "{1 + 2} = three" == "3 = three"
+  assert "{pi:.2}" == "3.14"
+  assert "{{braces}}" == '{braces}'
+}
+
+test "lists, maps, indexing and slicing" {
+  let xs = [10, 20, 30, 40, 50]
+  assert xs[0] == 10
+  assert xs[-1] == 50
+  assert xs[1:3] == [20, 30]
+  assert xs[::-1] == [50, 40, 30, 20, 10]
+  let m = {a: 1, "b c": 2}
+  assert m.a == 1
+  assert m["b c"] == 2
+  assert m.missing == nil
+}
+
+test "destructuring, swap assignment and spreads" {
+  let [first, ...rest] = [1, 2, 3]
+  assert first == 1 and rest == [2, 3]
+  var a = 1
+  var b = 2
+  [a, b] = [b, a]
+  assert a == 2 and b == 1
+  assert [0, ...rest, 4] == [0, 2, 3, 4]
+}
+
+test "default and named arguments, rest parameters" {
+  fn greet(name, greeting = "hello") = "{greeting} {name}"
+  assert greet("ali") == "hello ali"
+  assert greet("ali", greeting: "salam") == "salam ali"
+  fn total(...nums) {
+    var s = 0
+    for n in nums { s += n }
+    s
+  }
+  assert total(1, 2, 3) == 6
+}
+
+test "pipes and uniform function call syntax" {
+  assert (5 |> double() |> add(1)) == 11
+  assert 5.double() == 10
+}
+
+test "Arabic keywords" {
+  دالة مربع(س) = س * س
+  ليكن ن = مربع(7)
+  assert ن == 49
+  متغير مجموع = 0
+  لكل ع في 1..=3 { مجموع += ع }
+  assert مجموع == 6
+}

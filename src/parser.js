@@ -831,7 +831,9 @@ class Parser {
       const clauses = this.parseCompClauses();
       this.skipNL();
       this.expect('}', 'to close the map comprehension');
-      return this.node('MapComp', t, { key: first.key, value: first.value, clauses });
+      // in a comprehension a bare name key is the variable, not the string
+      const key = first.key.fromIdent ? this.node('Ident', first.key, { name: first.key.v }) : first.key;
+      return this.node('MapComp', t, { key, value: first.value, clauses });
     }
     entries.push(first);
     while (this.accept(',') || this.tok.t === 'nl') {
@@ -848,7 +850,7 @@ class Parser {
     const t = this.tok;
     if (this.accept('...')) return { spread: this.parseExpr() };
     let key;
-    if ((t.t === 'id' || t.t === 'kw') && this.is(':', this.peekTok())) { this.next(); key = this.node('Str', t, { v: t.v }); }
+    if ((t.t === 'id' || t.t === 'kw') && this.is(':', this.peekTok())) { this.next(); key = this.node('Str', t, { v: t.v, fromIdent: t.t === 'id' }); }
     else if (t.t === 'id') { this.next(); return { key: this.node('Str', t, { v: t.v }), value: this.node('Ident', t, { name: t.v }), shorthand: true }; }
     else if (t.t === 'str') { this.next(); key = this.node('Str', t, { v: t.v }); }
     else if (t.t === 'istr') { this.next(); key = this.parseInterp(t); }
