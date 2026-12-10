@@ -20,6 +20,10 @@ const isInt = (v) => typeof v === 'bigint' || (typeof v === 'number' && Number.i
 const isNum = (v) => typeof v === 'number' || typeof v === 'bigint';
 const toBig = (v) => (typeof v === 'bigint' ? v : BigInt(v));
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+// The JS engine ran out of stack (V8/Safari: "Maximum call stack size exceeded", Firefox: "too much
+// recursion"). Plain string search, not a regex: compiling a regex can itself fail at that moment.
+const isStackOverflow = (e) => !!e && typeof e.message === 'string' &&
+  (e.message.indexOf('call stack') !== -1 || e.message.indexOf('too much recursion') !== -1);
 
 const hostYield = (() => {
   if (typeof setImmediate === 'function') return () => new Promise((r) => setImmediate(r));
@@ -99,6 +103,7 @@ class VM {
     this.stopped = false;
     this.sliceBudget = 4000;
     this.deadline = 0;
+    this.failedTasks = []; // spawned tasks that failed; reported at the end unless awaited
     this.mainFiber = null;
     this.errorType = null;
     this.vSome = null; this.vNone = null; this.vOk = null; this.vErr = null;
@@ -416,12 +421,20 @@ class VM {
   finishSync(fiber, at, r) {
     if (r === 0) { const v = fiber.stack[at]; fiber.sp = at; return v; }
     if (r === -1) { fiber.sp = at; throw this.blockError(); }
-    fiber.frames[fiber.frames.length - 1].boundary = true;
+    const boundary = fiber.frames.length - 1;
+    fiber.frames[boundary].boundary = true;
     this.nest++;
     try {
       const st = this.execute(fiber, true);
       if (st !== ST_BOUNDARY) throw new Error(`internal: nested run ended with status ${st}`);
       return this.retval;
+    } catch (e) {
+      // A failing nested run normally unwinds to its boundary frame before throwing. When the JS
+      // stack runs out inside that error handling (or before the run starts), its frames are
+      // still here: drop them, so each level below unwinds its own frames and not these.
+      while (fiber.frames.length > boundary) this.popFrame(fiber);
+      fiber.sp = at;
+      throw e;
     } finally {
       this.nest--;
     }
@@ -450,7 +463,7 @@ class VM {
   errorToValue(e, fiber) {
     if (e instanceof FifThrow) return e.value;
     if (e instanceof FifError) return this.makeError(e.kind, e.message, this.traceOf(fiber));
-    if (e instanceof RangeError && /call stack/i.test(e.message)) {
+    if (isStackOverflow(e)) {
       return this.makeError('StackOverflow', 'recursion through native callbacks is too deep', this.traceOf(fiber));
     }
     const err = this.makeError('InternalError', (e && e.message) || String(e), this.traceOf(fiber));
@@ -1767,6 +1780,7 @@ class VM {
       t.done = true;
       t.failed = failed;
       if (failed) t.error = value; else t.value = value;
+      if (failed && f !== this.mainFiber) this.failedTasks.push(t);
       for (const w of t.waiters) this.ready(w);
       t.waiters = [];
     }
@@ -1831,6 +1845,12 @@ class VM {
     if (f.task.failed) return { ok: false, error: f.task.error, errorText: this.formatError(f.task.error) };
     if (!f.task.done) {
       return { ok: false, errorText: 'DeadlockError: the program is waiting forever — every fiber is blocked (await, recv or send that can never finish)' };
+    }
+    // errors must not pass silently: a spawned task that failed and was never awaited fails the run
+    const lost = this.failedTasks.filter((t) => !t.awaited);
+    if (lost.length) {
+      const more = lost.length > 1 ? ` (and ${lost.length - 1} more failed task${lost.length > 2 ? 's' : ''})` : '';
+      return { ok: false, error: lost[0].error, errorText: `${this.formatError(lost[0].error)}\n(this error happened in a spawned task that was never awaited${more})` };
     }
     return { ok: true, value: f.task.value };
   }

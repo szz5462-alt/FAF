@@ -636,7 +636,10 @@ async function runCode(mode) {
     flush();
     const ms = Math.round(performance.now() - t0);
     if (thisVM.stopped) { write('\nأوقفتَ البرنامج.\n', 'd'); setStatus('توقّف', 'stop'); }
-    else if (mode === 'test' && !r.errorText) {
+    else if (r.exitCode !== undefined) {
+      write(`${outLen ? '\n' : ''}انتهى البرنامج برمز الخروج ${r.exitCode}\n`, 'd');
+      setStatus(`رمز الخروج ${r.exitCode}`, r.exitCode === 0 ? 'ok' : 'err');
+    } else if (mode === 'test' && !r.errorText) {
       if (!r.results.length) { write('لا توجد كتل test في هذا الكود.\n', 'd'); setStatus('لا اختبارات', 'idle'); }
       else {
         for (const t of r.results) write(t.ok ? `✓ ${t.name}\n` : `✗ ${t.name}\n    ${t.error.split('\n').join('\n    ')}\n`, t.ok ? 'ok' : 'e');

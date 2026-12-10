@@ -51,3 +51,33 @@ test('print supports sep and end', async () => {
   await fif.run('print(1, 2, 3, sep: "-", end: "!")', { stdout: (s) => { out += s; } });
   assert.equal(out, '1-2-3!');
 });
+
+test('deep recursion through native callbacks raises a catchable StackOverflow', async () => {
+  const deep = 'fn g(n) = [1, 2].sorted(key: x => g(n + 1))\n';
+  const r = await fif.run(deep + 'print(g(0))', { stdout: () => {} });
+  assert.equal(r.ok, false);
+  assert.match(r.errorText, /^StackOverflow/);
+
+  let out = '';
+  const r2 = await fif.run(deep + 'fn fib(n) = if n < 2 { n } else { fib(n - 1) + fib(n - 2) }\nprint(try { g(0) } catch e { e.kind })\nprint(fib(20))', { stdout: (s) => { out += s; } });
+  assert.equal(r2.ok, true, r2.errorText);
+  assert.equal(out, 'StackOverflow\n6765\n');
+
+  const chain = 'struct Node {\n  next\n  fn str(self) = if self.next == nil { "." } else { "n" + str(self.next) }\n}\nvar n = Node(nil)\nfor i in 0..20000 { n = Node(n) }\nprint(n)';
+  const r3 = await fif.run(chain, { stdout: () => {} });
+  assert.equal(r3.ok, false);
+  assert.match(r3.errorText, /^StackOverflow/);
+});
+
+test('an error in a spawned task that nothing awaited is reported', async () => {
+  let out = '';
+  const r = await fif.run('spawn { throw "boom" }\nsleep(10)\nprint("done")', { stdout: (s) => { out += s; } });
+  assert.equal(out, 'done\n');
+  assert.equal(r.ok, false);
+  assert.match(r.errorText, /boom/);
+  assert.match(r.errorText, /never awaited/);
+
+  // a failure that the program awaits is the program's to handle: nothing extra is reported
+  const r2 = await fif.run('let t = spawn { throw "boom" }\nprint(try await t)', { stdout: () => {} });
+  assert.equal(r2.ok, true, r2.errorText);
+});

@@ -58,6 +58,12 @@ test('playground: run, examples, stop, errors, bytecode, tests and phone layout'
     await page.click('#tests');
     await out.getByText('2 ناجح').waitFor({ timeout: 10000 });
 
+    // exit() with a code ends the run and says so
+    await page.fill('#code', 'print("a")\nexit(3)\nprint("b")');
+    await page.click('#run');
+    await out.getByText('رمز الخروج 3').waitFor({ timeout: 5000 });
+    assert.equal(await out.textContent().then((t) => /undefined|\bb\b/.test(t)), false);
+
     // a guide sample's "try" button loads it into the editor and runs it
     await page.locator('#g-values .try').click();
     await out.getByText('340282366920938463463374607431768211456').waitFor({ timeout: 5000 });
