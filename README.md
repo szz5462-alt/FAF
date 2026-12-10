@@ -31,10 +31,15 @@ let name = "fif"        // ثابت
 var count = 0           // متغير
 count += 1
 let big = 2 ** 128      // أعداد صحيحة بلا حدود
-print("{name} {count} {big}")
+let half = 7 / 2        // القسمة تعطي Float دائماً: 3.5، و 4 / 2 تعطي 2.0
+let tags = {"سريعة", "عربية"}   // مجموعة
+print("{name} {count} {big} {half} {tags}")
+
+let ages = {سارة: 28, عمر: 31}
+for who, age in ages { print(who, age) }
 ```
 
-القيم الكاذبة اثنتان فقط: `false` و `nil`.
+القيم الكاذبة اثنتان فقط: `false` و `nil`. `{}` خريطة فارغة، و `{1, 2}` مجموعة، و `{a, b}` بأسماء مجردة اختصار للخريطة `{a: a, b: b}`.
 
 ### كل شيء تعبير
 
@@ -181,7 +186,7 @@ print(naturals().filter(n => n % 3 == 0).map(n => n * n).take(4).to_list())
 | ليكن | let | متغير | var |
 | دالة | fn | أرجع | return |
 | إذا | if | وإلا | else |
-| لكل | for | في | in |
+| لكل / لـ | for | في | in |
 | طالما | while | كرر | loop |
 | اكسر | break | استمر | continue |
 | طابق | match | هيكل | struct |

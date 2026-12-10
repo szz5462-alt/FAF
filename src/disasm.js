@@ -12,6 +12,7 @@ function show(c) {
   if (c instanceof V.FnProto) return `<fn ${c.name}>`;
   if (typeof c === 'string') return JSON.stringify(c.length > 32 ? c.slice(0, 32) + '…' : c);
   if (c === null) return 'nil';
+  if (c instanceof V.FloatW) return c.toString();
   if (typeof c === 'object') return c.k ? '<type>' : c.name ? `<${c.name}>` : '<data>';
   return String(c);
 }

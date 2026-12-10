@@ -148,6 +148,7 @@ class Module {
     this.names = new Map();
     this.mutable = [];
     this.types = [];
+    this.defs = new Set(); // names a definition (let, fn, struct, …) declares; the REPL also declares names only used
   }
   declare(name, mutable) {
     let i = this.names.get(name);
@@ -179,6 +180,43 @@ class Channel {
   constructor(cap) { this.cap = cap; this.buffer = []; this.recvq = []; this.sendq = []; this.closed = false; }
 }
 
+function levenshtein(a, b) {
+  const m = a.length, n = b.length;
+  if (Math.abs(m - n) > 3) return 99;
+  let prev = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    const cur = [i];
+    for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[n];
+}
+// the candidate closest to a misspelt name, or null when none is close
+function closestName(name, cands) {
+  let best = null, bestD = Math.max(1, Math.floor(name.length / 3)) + 1;
+  for (const c of cands) {
+    const d = levenshtein(name, c);
+    if (d < bestD) { bestD = d; best = c; }
+  }
+  return best;
+}
+
+// A Float whose value is whole (1.0, 4 / 2, 1e300). Fractional floats are plain JS numbers and whole
+// plain numbers are Ints, so only these need a box. valueOf lets JS arithmetic and Math read it.
+class FloatW {
+  constructor(v) { this.v = v; }
+  valueOf() { return this.v; }
+  toString() { return floatStr(this.v); }
+  toJSON() { return this.v; }
+}
+// how a whole float prints: 2.0, -0.0, 1e+16 (like Python)
+function floatStr(v) {
+  if (Object.is(v, -0)) return '-0.0';
+  return Math.abs(v) < 1e16 ? String(v) + '.0' : v.toExponential();
+}
+// the Float result of a float operation: boxed when whole, plain when fractional (or inf/nan)
+const mkFloat = (r) => (Number.isInteger(r) ? new FloatW(r) : r);
+
 class Task {
   constructor(name) {
     this.name = name;
@@ -204,6 +242,7 @@ function typeName(v) {
     case 'bigint': return 'Int';
     case 'string': return 'Str';
   }
+  if (v instanceof FloatW) return 'Float';
   if (Array.isArray(v)) return 'List';
   if (v instanceof Map) return 'Map';
   if (v instanceof Set) return 'Set';
@@ -220,6 +259,7 @@ function typeName(v) {
 }
 
 module.exports = {
+  FloatW, floatStr, mkFloat, levenshtein, closestName,
   UNDEF, DONE, BLOCK, CLOSED, FifError, FifThrow, FifExit, FnProto, Closure, Upvalue, Native, BoundMethod,
   BuiltinType, StructType, Instance, EnumType, Variant, EnumValue, Trait, Range, Module, Channel, Task, Generator,
   typeName,

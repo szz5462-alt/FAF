@@ -566,7 +566,7 @@ class Parser {
   parsePrimary() {
     const t = this.tok;
     switch (t.t) {
-      case 'num': this.next(); return this.node('Num', t, { v: t.v });
+      case 'num': this.next(); return this.node('Num', t, { v: t.v, float: !!t.float });
       case 'str': this.next(); return this.node('Str', t, { v: t.v });
       case 'istr': this.next(); return this.parseInterp(t);
       case 'id':
@@ -762,7 +762,7 @@ class Parser {
 
   parseFor() {
     const t = this.next();
-    const pattern = this.parsePattern();
+    const pattern = this.parseLoopPattern();
     this.expect('in', 'in the for loop (for x in items)');
     const iter = this.parseExpr();
     return this.node('For', t, { pattern, iter, body: this.parseBlock() });
@@ -821,7 +821,7 @@ class Parser {
     for (;;) {
       this.skipNL();
       if (this.accept('for')) {
-        const pattern = this.parsePattern();
+        const pattern = this.parseLoopPattern();
         this.expect('in', 'in the comprehension');
         clauses.push({ k: 'for', pattern, iter: this.parseExpr() });
       } else if (this.accept('if')) {
@@ -831,53 +831,73 @@ class Parser {
     return clauses;
   }
 
+  // {} is an empty map, {k: v} a map, {1, 2} a set; bare names {a, b} stay the map shorthand {a: a, b: b}
   parseMapLiteral() {
     const t = this.next();
     this.skipNL();
-    const entries = [];
-    if (this.accept('}')) return this.node('MapLit', t, { entries });
-    const first = this.parseMapEntry();
+    if (this.accept('}')) return this.node('MapLit', t, { entries: [] });
+    const first = this.parseBraceEntry();
     this.skipNL();
     if (this.is('for')) {
-      if (first.spread || first.shorthand) this.fail('a map comprehension needs key: value');
+      if (first.spread) this.fail('a comprehension cannot start with ...');
       const clauses = this.parseCompClauses();
       this.skipNL();
-      this.expect('}', 'to close the map comprehension');
+      this.expect('}', 'to close the comprehension');
+      if (!first.key) return this.node('SetComp', t, { expr: first.elem || first.value, clauses });
       // in a comprehension a bare name key is the variable, not the string
       const key = first.key.fromIdent ? this.node('Ident', first.key, { name: first.key.v }) : first.key;
       return this.node('MapComp', t, { key, value: first.value, clauses });
     }
-    entries.push(first);
+    const entries = [first];
     while (this.accept(',') || this.tok.t === 'nl') {
       this.skipNL();
       if (this.is('}')) break;
-      entries.push(this.parseMapEntry());
+      entries.push(this.parseBraceEntry());
       this.skipNL();
     }
-    this.expect('}', 'to close the map');
-    return this.node('MapLit', t, { entries });
+    this.expect('}', 'to close the {…}');
+    if (!entries.some((e) => e.elem)) return this.node('MapLit', t, { entries });
+    if (entries.some((e) => e.key && !e.shorthand)) this.fail('cannot mix map entries (key: value) and set values in one {…}', t.line, t.col);
+    const items = entries.map((e) => e.elem || (e.shorthand ? e.value : this.node('Spread', t, { expr: e.spread })));
+    return this.node('SetLit', t, { items });
   }
 
-  parseMapEntry() {
+  // one entry of {…}: { key, value } for a map, { elem } for a set, { spread } for ...x
+  parseBraceEntry() {
     const t = this.tok;
     if (this.accept('...')) return { spread: this.parseExpr() };
-    let key;
-    if ((t.t === 'id' || t.t === 'kw') && this.is(':', this.peekTok())) { this.next(); key = this.node('Str', t, { v: t.v, fromIdent: t.t === 'id' }); }
-    else if (t.t === 'id') { this.next(); return { key: this.node('Str', t, { v: t.v }), value: this.node('Ident', t, { name: t.v }), shorthand: true }; }
-    else if (t.t === 'str') { this.next(); key = this.node('Str', t, { v: t.v }); }
-    else if (t.t === 'istr') { this.next(); key = this.parseInterp(t); }
-    else if (t.t === 'num') { this.next(); key = this.node('Num', t, { v: t.v }); }
-    else if (this.is('[') || this.is('(')) {
-      const close = this.next().v === '[' ? ']' : ')';
-      key = this.parseExpr();
-      this.expect(close, 'to close the computed key');
-    } else this.fail(`a map key cannot start with ${this.desc(t)}`);
-    this.expect(':', 'after the map key');
-    this.skipNL();
-    return { key, value: this.parseExpr() };
+    if ((t.t === 'id' || t.t === 'kw') && this.is(':', this.peekTok())) {
+      this.next();
+      this.next();
+      this.skipNL();
+      return { key: this.node('Str', t, { v: t.v, fromIdent: t.t === 'id' }), value: this.parseExpr() };
+    }
+    const e = this.parseExpr();
+    if (this.accept(':')) {
+      // [expr]: value is a computed key; "text", numbers and (expr) are keys as written
+      const key = t.v === '[' && e.k === 'List' && e.items.length === 1 && e.items[0].k !== 'Spread' ? e.items[0] : e;
+      this.skipNL();
+      return { key, value: this.parseExpr() };
+    }
+    if (t.t === 'id' && e.k === 'Ident' && this.prevTok() === t && (this.is(',') || this.is('}') || this.tok.t === 'nl')) {
+      return { key: this.node('Str', t, { v: t.v }), value: e, shorthand: true };
+    }
+    return { elem: e };
   }
 
   // ───────────── patterns ─────────────
+  // `for k, v in xs` destructures each item, like `for [k, v] in xs`
+  parseLoopPattern() {
+    const t = this.tok, start = t.pos;
+    const first = this.parsePattern();
+    if (!this.is(',')) return first;
+    const items = [first];
+    while (this.accept(',')) items.push(this.parsePattern());
+    const p = this.node('PList', t, { items, rest: null });
+    p.src = this.src.slice(start, this.prevTok().end);
+    return p;
+  }
+
   parsePattern() {
     const t = this.tok;
     const start = t.pos;

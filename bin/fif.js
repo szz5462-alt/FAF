@@ -5,6 +5,9 @@ const fs = require('fs');
 const path = require('path');
 const fif = require('../src/index');
 
+// `fif app.fif | head` closes the pipe early: stop quietly, as other command-line tools do
+process.stdout.on('error', (e) => { if (e.code === 'EPIPE') process.exit(0); throw e; });
+
 const USAGE = `fif ${fif.VERSION} — the fif programming language
 
 Usage:

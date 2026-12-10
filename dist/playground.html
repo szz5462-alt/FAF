@@ -191,14 +191,17 @@ pre.ex{margin:0;padding:14px;overflow-x:auto;direction:ltr;text-align:left;font-
   <article class="topic" id="g-values">
     <div><h3>القيم ثابتة إلا إذا طلبت غير ذلك</h3>
       <p><code>let</code> تعرّف قيمة لا تتغير، و <code>var</code> قيمة يمكن تغييرها. محاولة تغيير قيمة ثابتة خطأ يُكتشف قبل التشغيل.</p>
-      <p>الأعداد الصحيحة بلا حدود مثل Python. القيم الكاذبة اثنتان فقط: <code>false</code> و <code>nil</code>.</p></div>
+      <p>الأعداد الصحيحة بلا حدود مثل Python، والقسمة <code>/</code> تعطي Float دائماً. القيم الكاذبة اثنتان فقط: <code>false</code> و <code>nil</code>.</p>
+      <p><code>{}</code> خريطة فارغة، و <code>{1, 2}</code> مجموعة، و <code>{a, b}</code> بأسماء مجردة اختصار للخريطة <code>{a: a, b: b}</code>.</p></div>
     <div class="box"><div class="boxbar"><span>fif</span><button class="try" type="button">جرّب</button></div><pre class="ex"><code>let name = "fif"          // ثابت
 var count = 0             // متغير
 count += 1
 let big = 2 ** 128        // لا يفيض أبداً
 let items = [1, 2, 3]
+let tags = {"fif", "عربي"}  // مجموعة
 let user = {name: "Sara", age: 28}
-print(name, count, big, items, user.name)</code></pre></div>
+print(name, count, big, items, tags, user.name, 7 / 2, 4 / 2)
+for key, value in user { print(key, value) }</code></pre></div>
   </article>
 
   <article class="topic" id="g-expr">
@@ -261,7 +264,7 @@ print(fib(90))</code></pre></div>
   <article class="topic" id="g-match">
     <div><h3>match تفهم شكل البيانات</h3>
       <p>الأنماط: قيم حرفية، ومدى <code>1..=9</code>، وبدائل <code>1 | 2</code>، وأنواع <code>n: Int</code>، وشروط <code>if</code>، وقوائم <code>[first, ...rest]</code>، وخرائط <code>{name}</code>، و enums <code>Some(x)</code>.</p>
-      <p>الأنماط نفسها تعمل في <code>let</code> و <code>for</code> و <code>if let</code>.</p></div>
+      <p>الأنماط نفسها تعمل في <code>let</code> و <code>for</code> و <code>if let</code>، و <code>for k, v in m</code> تفكّ كل زوج.</p></div>
     <div class="box"><div class="boxbar"><span>fif</span><button class="try" type="button">جرّب</button></div><pre class="ex"><code>fn describe(v) = match v {
   0 =&gt; "صفر"
   n: Int if n &lt; 0 =&gt; "سالب"
@@ -393,8 +396,8 @@ print(random.int(1, 6), methods(1..3).len() &gt; 5)</code></pre></div>
 
   <article class="topic" id="g-ar">
     <div><h3>اكتب بالعربية إن شئت</h3>
-      <p>كل كلمة مفتاحية لها مرادف عربي، ويمكن خلط العربية والإنجليزية في الملف نفسه، والأسماء العربية للمتغيرات والدوال مدعومة.</p>
-      <div class="kw"><span>ليكن <b>let</b></span><span>متغير <b>var</b></span><span>دالة <b>fn</b></span><span>أرجع <b>return</b></span><span>إذا <b>if</b></span><span>وإلا <b>else</b></span><span>طالما <b>while</b></span><span>لكل <b>for</b></span><span>في <b>in</b></span><span>كرر <b>loop</b></span><span>اكسر <b>break</b></span><span>استمر <b>continue</b></span><span>طابق <b>match</b></span><span>هيكل <b>struct</b></span><span>تعداد <b>enum</b></span><span>سمة <b>trait</b></span><span>نفذ <b>impl</b></span><span>صح <b>true</b></span><span>خطأ <b>false</b></span><span>عدم <b>nil</b></span><span>و <b>and</b></span><span>أو <b>or</b></span><span>ليس <b>not</b></span><span>هو <b>is</b></span><span>حاول <b>try</b></span><span>التقط <b>catch</b></span><span>ارم <b>throw</b></span><span>انطلق <b>spawn</b></span><span>انتظر <b>await</b></span><span>أنتج <b>yield</b></span><span>أجل <b>defer</b></span><span>استورد <b>import</b></span><span>تأكد <b>assert</b></span><span>افعل <b>do</b></span><span>اختبار <b>test</b></span><span>اطبع <b>print</b></span><span>طول <b>len</b></span><span>نوع <b>type</b></span><span>مدى <b>range</b></span><span>مجموع <b>sum</b></span></div></div>
+      <p>كل كلمة مفتاحية لها مرادف عربي، ويمكن خلط العربية والإنجليزية في الملف نفسه، والأسماء العربية للمتغيرات والدوال مدعومة. وتُكتب السمات هكذا: <code>نفذ مسمى لـ نقطة { … }</code>.</p>
+      <div class="kw"><span>ليكن <b>let</b></span><span>متغير <b>var</b></span><span>دالة <b>fn</b></span><span>أرجع <b>return</b></span><span>إذا <b>if</b></span><span>وإلا <b>else</b></span><span>طالما <b>while</b></span><span>لكل <b>for</b></span><span>لـ <b>for</b></span><span>في <b>in</b></span><span>كرر <b>loop</b></span><span>اكسر <b>break</b></span><span>استمر <b>continue</b></span><span>طابق <b>match</b></span><span>هيكل <b>struct</b></span><span>تعداد <b>enum</b></span><span>سمة <b>trait</b></span><span>نفذ <b>impl</b></span><span>صح <b>true</b></span><span>خطأ <b>false</b></span><span>عدم <b>nil</b></span><span>و <b>and</b></span><span>أو <b>or</b></span><span>ليس <b>not</b></span><span>هو <b>is</b></span><span>حاول <b>try</b></span><span>التقط <b>catch</b></span><span>ارم <b>throw</b></span><span>انطلق <b>spawn</b></span><span>انتظر <b>await</b></span><span>أنتج <b>yield</b></span><span>أجل <b>defer</b></span><span>استورد <b>import</b></span><span>تأكد <b>assert</b></span><span>افعل <b>do</b></span><span>اختبار <b>test</b></span><span>اطبع <b>print</b></span><span>طول <b>len</b></span><span>نوع <b>type</b></span><span>مدى <b>range</b></span><span>مجموع <b>sum</b></span></div></div>
     <div class="box"><div class="boxbar"><span>fif</span><button class="try" type="button">جرّب</button></div><pre class="ex"><code>دالة مربع(س) = س * س
 ليكن الأرقام = [1, 2, 3, 4]
 لكل ن في الأرقام {
@@ -623,6 +626,7 @@ class Module {
     this.names = new Map();
     this.mutable = [];
     this.types = [];
+    this.defs = new Set(); // names a definition (let, fn, struct, …) declares; the REPL also declares names only used
   }
   declare(name, mutable) {
     let i = this.names.get(name);
@@ -654,6 +658,43 @@ class Channel {
   constructor(cap) { this.cap = cap; this.buffer = []; this.recvq = []; this.sendq = []; this.closed = false; }
 }
 
+function levenshtein(a, b) {
+  const m = a.length, n = b.length;
+  if (Math.abs(m - n) > 3) return 99;
+  let prev = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    const cur = [i];
+    for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[n];
+}
+// the candidate closest to a misspelt name, or null when none is close
+function closestName(name, cands) {
+  let best = null, bestD = Math.max(1, Math.floor(name.length / 3)) + 1;
+  for (const c of cands) {
+    const d = levenshtein(name, c);
+    if (d < bestD) { bestD = d; best = c; }
+  }
+  return best;
+}
+
+// A Float whose value is whole (1.0, 4 / 2, 1e300). Fractional floats are plain JS numbers and whole
+// plain numbers are Ints, so only these need a box. valueOf lets JS arithmetic and Math read it.
+class FloatW {
+  constructor(v) { this.v = v; }
+  valueOf() { return this.v; }
+  toString() { return floatStr(this.v); }
+  toJSON() { return this.v; }
+}
+// how a whole float prints: 2.0, -0.0, 1e+16 (like Python)
+function floatStr(v) {
+  if (Object.is(v, -0)) return '-0.0';
+  return Math.abs(v) < 1e16 ? String(v) + '.0' : v.toExponential();
+}
+// the Float result of a float operation: boxed when whole, plain when fractional (or inf/nan)
+const mkFloat = (r) => (Number.isInteger(r) ? new FloatW(r) : r);
+
 class Task {
   constructor(name) {
     this.name = name;
@@ -679,6 +720,7 @@ function typeName(v) {
     case 'bigint': return 'Int';
     case 'string': return 'Str';
   }
+  if (v instanceof FloatW) return 'Float';
   if (Array.isArray(v)) return 'List';
   if (v instanceof Map) return 'Map';
   if (v instanceof Set) return 'Set';
@@ -695,6 +737,7 @@ function typeName(v) {
 }
 
 module.exports = {
+  FloatW, floatStr, mkFloat, levenshtein, closestName,
   UNDEF, DONE, BLOCK, CLOSED, FifError, FifThrow, FifExit, FnProto, Closure, Upvalue, Native, BoundMethod,
   BuiltinType, StructType, Instance, EnumType, Variant, EnumValue, Trait, Range, Module, Channel, Task, Generator,
   typeName,
@@ -769,7 +812,7 @@ const KEYWORDS = new Set([
 // Arabic aliases. An alias of a contextual word (test, as) becomes an identifier.
 const ARABIC = new Map([
   ['ليكن', 'let'], ['متغير', 'var'], ['دالة', 'fn'], ['أرجع', 'return'], ['ارجع', 'return'],
-  ['إذا', 'if'], ['اذا', 'if'], ['وإلا', 'else'], ['والا', 'else'], ['طالما', 'while'], ['لكل', 'for'],
+  ['إذا', 'if'], ['اذا', 'if'], ['وإلا', 'else'], ['والا', 'else'], ['طالما', 'while'], ['لكل', 'for'], ['لـ', 'for'],
   ['في', 'in'], ['كرر', 'loop'], ['اكسر', 'break'], ['استمر', 'continue'], ['طابق', 'match'],
   ['هيكل', 'struct'], ['تعداد', 'enum'], ['سمة', 'trait'], ['نفذ', 'impl'], ['صح', 'true'],
   ['خطأ', 'false'], ['خطا', 'false'], ['عدم', 'nil'], ['و', 'and'], ['أو', 'or'], ['او', 'or'],
@@ -791,6 +834,8 @@ const CONT_KW = new Set(['and', 'or', 'not', 'in', 'is']);
 const ID_RE = /[\p{L}\p{Nl}_][\p{L}\p{Nl}\p{N}\p{M}_‌‍]*/uy;
 const MAX_SAFE_BIG = BigInt(Number.MAX_SAFE_INTEGER);
 const isDigit = (c) => c >= '0' && c <= '9';
+
+const UNCLOSED_INTERP = "unterminated {…} in string — for a literal brace write {{ or use single quotes '…'";
 
 class Lexer {
   constructor(src, file, line0, col0) {
@@ -887,7 +932,7 @@ class Lexer {
 
   readNumber(line, col) {
     const src = this.src, start = this.i;
-    let i = this.i, v;
+    let i = this.i, v, isFloat = false;
     const c1 = src[i + 1];
     if (src[i] === '0' && c1 && 'xXbBoO'.includes(c1)) {
       const base = c1.toLowerCase();
@@ -901,7 +946,6 @@ class Lexer {
       v = big <= MAX_SAFE_BIG ? Number(big) : big;
     } else {
       while (i < src.length && (isDigit(src[i]) || src[i] === '_')) i++;
-      let isFloat = false;
       if (src[i] === '.' && isDigit(src[i + 1])) {
         isFloat = true;
         i++;
@@ -919,6 +963,7 @@ class Lexer {
     if (i < src.length && /[\p{L}_]/u.test(src[i])) this.fail(`invalid number literal '${src.slice(start, i + 1)}'`, line, col);
     this.i = i;
     this.push('num', v, start, line, col);
+    if (isFloat) this.toks[this.toks.length - 1].float = true;
   }
 
   readString(q, line, col) {
@@ -959,9 +1004,16 @@ class Lexer {
     const exprLine = this.line, exprCol = this.col(this.i), start = this.i;
     let depth = 0, spec = -1;
     for (;;) {
-      if (this.i >= n) this.fail('unterminated {…} in string', exprLine, exprCol);
+      if (this.i >= n) this.fail(UNCLOSED_INTERP, exprLine, exprCol);
       const d = src[this.i];
-      if (d === '"' || d === "'") { const j = this.skipNestedString(this.i); this.countLines(this.i, j); this.i = j; continue; }
+      if (d === '"' || d === "'") {
+        let j;
+        // a quote inside {…} that never closes usually means the { was meant as a literal brace
+        try { j = this.skipNestedString(this.i); } catch (e) { this.fail(UNCLOSED_INTERP, exprLine, exprCol); }
+        this.countLines(this.i, j);
+        this.i = j;
+        continue;
+      }
       if (d === '\n') { this.newline(this.i); this.i++; continue; }
       if (d === '(' || d === '[' || d === '{') depth++;
       else if (d === ')' || d === ']') depth--;
@@ -1009,7 +1061,7 @@ class Lexer {
       else if (ch === '}') { if (depth === 0) return j + 1; depth--; }
       j++;
     }
-    this.fail('unterminated {…} in string', this.line, this.col(j));
+    this.fail(UNCLOSED_INTERP, this.line, this.col(j));
   }
 
   countLines(from, to) { for (let k = from; k < to; k++) if (this.src[k] === '\n') this.newline(k); }
@@ -1634,7 +1686,7 @@ class Parser {
   parsePrimary() {
     const t = this.tok;
     switch (t.t) {
-      case 'num': this.next(); return this.node('Num', t, { v: t.v });
+      case 'num': this.next(); return this.node('Num', t, { v: t.v, float: !!t.float });
       case 'str': this.next(); return this.node('Str', t, { v: t.v });
       case 'istr': this.next(); return this.parseInterp(t);
       case 'id':
@@ -1830,7 +1882,7 @@ class Parser {
 
   parseFor() {
     const t = this.next();
-    const pattern = this.parsePattern();
+    const pattern = this.parseLoopPattern();
     this.expect('in', 'in the for loop (for x in items)');
     const iter = this.parseExpr();
     return this.node('For', t, { pattern, iter, body: this.parseBlock() });
@@ -1889,7 +1941,7 @@ class Parser {
     for (;;) {
       this.skipNL();
       if (this.accept('for')) {
-        const pattern = this.parsePattern();
+        const pattern = this.parseLoopPattern();
         this.expect('in', 'in the comprehension');
         clauses.push({ k: 'for', pattern, iter: this.parseExpr() });
       } else if (this.accept('if')) {
@@ -1899,53 +1951,73 @@ class Parser {
     return clauses;
   }
 
+  // {} is an empty map, {k: v} a map, {1, 2} a set; bare names {a, b} stay the map shorthand {a: a, b: b}
   parseMapLiteral() {
     const t = this.next();
     this.skipNL();
-    const entries = [];
-    if (this.accept('}')) return this.node('MapLit', t, { entries });
-    const first = this.parseMapEntry();
+    if (this.accept('}')) return this.node('MapLit', t, { entries: [] });
+    const first = this.parseBraceEntry();
     this.skipNL();
     if (this.is('for')) {
-      if (first.spread || first.shorthand) this.fail('a map comprehension needs key: value');
+      if (first.spread) this.fail('a comprehension cannot start with ...');
       const clauses = this.parseCompClauses();
       this.skipNL();
-      this.expect('}', 'to close the map comprehension');
+      this.expect('}', 'to close the comprehension');
+      if (!first.key) return this.node('SetComp', t, { expr: first.elem || first.value, clauses });
       // in a comprehension a bare name key is the variable, not the string
       const key = first.key.fromIdent ? this.node('Ident', first.key, { name: first.key.v }) : first.key;
       return this.node('MapComp', t, { key, value: first.value, clauses });
     }
-    entries.push(first);
+    const entries = [first];
     while (this.accept(',') || this.tok.t === 'nl') {
       this.skipNL();
       if (this.is('}')) break;
-      entries.push(this.parseMapEntry());
+      entries.push(this.parseBraceEntry());
       this.skipNL();
     }
-    this.expect('}', 'to close the map');
-    return this.node('MapLit', t, { entries });
+    this.expect('}', 'to close the {…}');
+    if (!entries.some((e) => e.elem)) return this.node('MapLit', t, { entries });
+    if (entries.some((e) => e.key && !e.shorthand)) this.fail('cannot mix map entries (key: value) and set values in one {…}', t.line, t.col);
+    const items = entries.map((e) => e.elem || (e.shorthand ? e.value : this.node('Spread', t, { expr: e.spread })));
+    return this.node('SetLit', t, { items });
   }
 
-  parseMapEntry() {
+  // one entry of {…}: { key, value } for a map, { elem } for a set, { spread } for ...x
+  parseBraceEntry() {
     const t = this.tok;
     if (this.accept('...')) return { spread: this.parseExpr() };
-    let key;
-    if ((t.t === 'id' || t.t === 'kw') && this.is(':', this.peekTok())) { this.next(); key = this.node('Str', t, { v: t.v, fromIdent: t.t === 'id' }); }
-    else if (t.t === 'id') { this.next(); return { key: this.node('Str', t, { v: t.v }), value: this.node('Ident', t, { name: t.v }), shorthand: true }; }
-    else if (t.t === 'str') { this.next(); key = this.node('Str', t, { v: t.v }); }
-    else if (t.t === 'istr') { this.next(); key = this.parseInterp(t); }
-    else if (t.t === 'num') { this.next(); key = this.node('Num', t, { v: t.v }); }
-    else if (this.is('[') || this.is('(')) {
-      const close = this.next().v === '[' ? ']' : ')';
-      key = this.parseExpr();
-      this.expect(close, 'to close the computed key');
-    } else this.fail(`a map key cannot start with ${this.desc(t)}`);
-    this.expect(':', 'after the map key');
-    this.skipNL();
-    return { key, value: this.parseExpr() };
+    if ((t.t === 'id' || t.t === 'kw') && this.is(':', this.peekTok())) {
+      this.next();
+      this.next();
+      this.skipNL();
+      return { key: this.node('Str', t, { v: t.v, fromIdent: t.t === 'id' }), value: this.parseExpr() };
+    }
+    const e = this.parseExpr();
+    if (this.accept(':')) {
+      // [expr]: value is a computed key; "text", numbers and (expr) are keys as written
+      const key = t.v === '[' && e.k === 'List' && e.items.length === 1 && e.items[0].k !== 'Spread' ? e.items[0] : e;
+      this.skipNL();
+      return { key, value: this.parseExpr() };
+    }
+    if (t.t === 'id' && e.k === 'Ident' && this.prevTok() === t && (this.is(',') || this.is('}') || this.tok.t === 'nl')) {
+      return { key: this.node('Str', t, { v: t.v }), value: e, shorthand: true };
+    }
+    return { elem: e };
   }
 
   // ───────────── patterns ─────────────
+  // `for k, v in xs` destructures each item, like `for [k, v] in xs`
+  parseLoopPattern() {
+    const t = this.tok, start = t.pos;
+    const first = this.parsePattern();
+    if (!this.is(',')) return first;
+    const items = [first];
+    while (this.accept(',')) items.push(this.parsePattern());
+    const p = this.node('PList', t, { items, rest: null });
+    p.src = this.src.slice(start, this.prevTok().end);
+    return p;
+  }
+
   parsePattern() {
     const t = this.tok;
     const start = t.pos;
@@ -2088,18 +2160,6 @@ class FnState {
   }
 }
 
-function levenshtein(a, b) {
-  const m = a.length, n = b.length;
-  if (Math.abs(m - n) > 3) return 99;
-  let prev = Array.from({ length: n + 1 }, (_, j) => j);
-  for (let i = 1; i <= m; i++) {
-    const cur = [i];
-    for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    prev = cur;
-  }
-  return prev[n];
-}
-
 class Compiler {
   constructor(vm, module, src, file, opts = {}) {
     this.vm = vm;
@@ -2223,11 +2283,7 @@ class Compiler {
     for (let fs = this.fs; fs; fs = fs.enclosing) for (const l of fs.locals) if (l.name && !l.name.startsWith('$')) cands.add(l.name);
     for (const k of this.module.names.keys()) cands.add(k);
     for (const k of this.builtins.names.keys()) if (!k.startsWith('__')) cands.add(k);
-    let best = null, bestD = Math.max(1, Math.floor(name.length / 3)) + 1;
-    for (const c of cands) {
-      const d = levenshtein(name, c);
-      if (d < bestD) { bestD = d; best = c; }
-    }
+    const best = V.closestName(name, cands);
     return best ? ` — did you mean '${best}'?` : '';
   }
   emitGet(r) {
@@ -2277,11 +2333,12 @@ class Compiler {
 
   predeclare(s) {
     const m = this.module;
+    const def = (n, mutable) => { m.declare(n, mutable); m.defs.add(n); };
     switch (s.k) {
-      case 'Let': for (const n of this.patternNames(s.pattern)) m.declare(n, s.mutable); break;
-      case 'FnDecl': case 'Struct': case 'Trait': m.declare(s.name, false); break;
-      case 'Enum': m.declare(s.name, false); for (const v of s.variants) m.declare(v.name, false); break;
-      case 'Import': m.declare(s.alias, false); break;
+      case 'Let': for (const n of this.patternNames(s.pattern)) def(n, s.mutable); break;
+      case 'FnDecl': case 'Struct': case 'Trait': def(s.name, false); break;
+      case 'Enum': def(s.name, false); for (const v of s.variants) def(v.name, false); break;
+      case 'Import': def(s.alias, false); break;
     }
   }
 
@@ -2623,7 +2680,7 @@ class Compiler {
   compileExpr(n, tail = false, hint = null) {
     if (n.line) this.line = n.line;
     switch (n.k) {
-      case 'Num': return this.emitConst(n.v);
+      case 'Num': return this.emitConst(n.float ? V.mkFloat(n.v) : n.v);
       case 'Str': return this.emitConst(n.v);
       case 'Bool': return this.emit(n.v ? 2/*TRUE*/ : 3/*FALSE*/);
       case 'Nil': return this.emit(1/*NIL*/);
@@ -2633,6 +2690,12 @@ class Compiler {
       case 'MapLit': return this.compileMap(n);
       case 'ListComp': return this.compileListComp(n);
       case 'MapComp': return this.compileMapComp(n);
+      case 'SetLit': case 'SetComp': {
+        // a set is built as a list and handed to the builtin set()
+        this.emit(17/*GET_BUILTIN*/, this.builtins.names.get('set'));
+        if (n.k === 'SetLit') this.compileList(n); else this.compileListComp(n);
+        return this.emit(58/*CALL*/, 1);
+      }
       case 'Unary': return this.compileUnary(n);
       case 'Binary': this.compileExpr(n.left); this.compileExpr(n.right); return this.emit(BIN[n.op]);
       case 'Logical': return this.compileLogical(n);
@@ -2818,7 +2881,7 @@ class Compiler {
   }
 
   compileUnary(n) {
-    if (n.op === '-' && n.expr.k === 'Num') return this.emitConst(-n.expr.v);
+    if (n.op === '-' && n.expr.k === 'Num') return this.emitConst(n.expr.float ? V.mkFloat(-n.expr.v) : -n.expr.v);
     this.compileExpr(n.expr);
     return this.emit(n.op === '-' ? 37/*NEG*/ : n.op === 'not' ? 38/*NOT*/ : 39/*BNOT*/);
   }
@@ -3376,6 +3439,7 @@ const { OP } = require('./opcodes');
 const {
   UNDEF, DONE, BLOCK, CLOSED, FifError, FifThrow, FifExit, Closure, Upvalue, Native, BoundMethod, BuiltinType,
   StructType, Instance, EnumType, Variant, EnumValue, Trait, Range, Module, Channel, Task, Generator, typeName,
+  FloatW, mkFloat,
 } = V;
 
 const MAX_FRAMES = 200000;
@@ -3388,7 +3452,9 @@ const OPSYM = { [25/*ADD*/]: '+', [26/*SUB*/]: '-', [27/*MUL*/]: '*', [28/*DIV*/
 
 const norm = (b) => (b >= BIG_MIN && b <= BIG_MAX ? Number(b) : b);
 const isInt = (v) => typeof v === 'bigint' || (typeof v === 'number' && Number.isInteger(v));
-const isNum = (v) => typeof v === 'number' || typeof v === 'bigint';
+const isNum = (v) => typeof v === 'number' || typeof v === 'bigint' || v instanceof FloatW;
+// a Map or Set key: whole floats are stored as the plain number, so m[1.0] and m[1] are the same entry
+const keyOf = (k) => (k instanceof FloatW ? k.v : k);
 const toBig = (v) => (typeof v === 'bigint' ? v : BigInt(v));
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 // The JS engine ran out of stack (V8/Safari: "Maximum call stack size exceeded", Firefox: "too much
@@ -3408,6 +3474,7 @@ const hostYield = (() => {
 const hostSleep = (ms) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
 
 function numStr(n) {
+  if (n instanceof FloatW) return n.toString();
   if (typeof n === 'bigint') return n.toString();
   if (n !== n) return 'nan';
   if (n === Infinity) return 'inf';
@@ -3464,6 +3531,7 @@ class VM {
     this.builtins = new Module('builtins');
     this.types = Object.create(null);
     this.modules = new Map();
+    this.importStack = []; // files whose top level is running, outermost first
     this.runQueue = [];
     this.timers = [];
     this.current = null;
@@ -3548,7 +3616,7 @@ class VM {
       }
       if (callee.types) {
         callee.types.forEach((ts, i) => {
-          if (ts && !this.checkType(args[i], ts)) throw this.typeError(`field '${callee.fields[i]}' of ${callee.name}`, ts, args[i]);
+          if (ts && !this.checkType(args[i], ts, true)) throw this.typeError(`field '${callee.fields[i]}' of ${callee.name}`, ts, args[i]);
         });
       }
       stack[at] = new EnumValue(callee, args);
@@ -3696,7 +3764,7 @@ class VM {
       }
     } else if (recv instanceof Module) {
       const v = recv.get(name);
-      if (v === undefined) throw new FifError('AttributeError', `module '${recv.name}' has no member '${name}'`);
+      if (v === undefined) throw this.missingMember(recv, name);
       fiber.stack[at] = v;
       return this.callValue(fiber, v, argc, kw, false);
     }
@@ -3750,6 +3818,7 @@ class VM {
       case 'string': return T.Str;
       case 'boolean': return T.Bool;
     }
+    if (v instanceof FloatW) return T.Float;
     if (Array.isArray(v)) return T.List;
     if (v instanceof Map) return T.Map;
     if (v instanceof Set) return T.Set;
@@ -3976,18 +4045,19 @@ class VM {
   }
 
   // ───────────── types ─────────────
-  checkType(v, s) {
+  // widen: a type annotation, where an Int is accepted for a Float (as in most typed languages)
+  checkType(v, s, widen = false) {
     switch (s.k) {
       case 'name': {
         const T = s.mod.globals[s.idx];
         if (T === UNDEF || T === undefined) throw new FifError('NameError', `type '${s.name}' is not defined yet`);
-        if (!this.isType(v, T)) return false;
-        if (s.elem && (Array.isArray(v) || v instanceof Set)) { for (const x of v) if (!this.checkType(x, s.elem)) return false; }
-        if (s.key && v instanceof Map) { for (const [k, x] of v) if (!this.checkType(k, s.key) || !this.checkType(x, s.val)) return false; }
+        if (!this.isType(v, T) && !(widen && T === this.types.Float && isInt(v))) return false;
+        if (s.elem && (Array.isArray(v) || v instanceof Set)) { for (const x of v) if (!this.checkType(x, s.elem, widen)) return false; }
+        if (s.key && v instanceof Map) { for (const [k, x] of v) if (!this.checkType(k, s.key, widen) || !this.checkType(x, s.val, widen)) return false; }
         return true;
       }
-      case 'opt': return v === null || this.checkType(v, s.inner);
-      case 'union': for (const it of s.items) if (this.checkType(v, it)) return true; return false;
+      case 'opt': return v === null || this.checkType(v, s.inner, widen);
+      case 'union': for (const it of s.items) if (this.checkType(v, it, widen)) return true; return false;
     }
     return false;
   }
@@ -4036,12 +4106,38 @@ class VM {
   }
 
   // import "path": compile and run another file once, as its own module
+  // The program's own file is a module too, so a file that imports it back gets it instead of running it again.
+  registerMain(file, mod) {
+    const host = this.options;
+    if (!host.resolvePath || !file || file.startsWith('<')) return;
+    const resolved = host.resolvePath(file, null);
+    mod.name = resolved.split(/[\\/]/).pop().replace(/\.fif$/, '');
+    mod.loading = true;
+    this.modules.set(resolved, mod);
+    this.importStack = [resolved];
+  }
+
+  missingMember(mod, name) {
+    let msg = `module '${mod.name}' has no member '${name}'`;
+    if (mod.loading && mod.names.has(name)) {
+      const base = (p) => p.split(/[\\/]/).pop();
+      msg += ` yet: ${mod.name}.fif is still loading`;
+      if (mod.cycle) msg += ` (circular import: ${mod.cycle.map(base).join(' → ')})`;
+    }
+    return new FifError('AttributeError', msg);
+  }
+
   importModule(path, fromFile) {
     const host = this.options;
     if (!host.readFile) throw new FifError('ImportError', `import is not available here (no file system): "${path}"`);
     const resolved = host.resolvePath ? host.resolvePath(path, fromFile) : path;
     const cached = this.modules.get(resolved);
-    if (cached) return cached;
+    if (cached) {
+      // importing a file whose top level is still running: remember the cycle for a clearer error later
+      const at = this.importStack.indexOf(resolved);
+      if (cached.loading && at >= 0 && !cached.cycle) cached.cycle = [...this.importStack.slice(at), resolved];
+      return cached;
+    }
     let src;
     try { src = host.readFile(resolved); } catch (e) { throw new FifError('ImportError', `cannot read "${path}": ${e.message}`); }
     const mod = new Module(resolved.split(/[\\/]/).pop().replace(/\.fif$/, ''));
@@ -4051,7 +4147,14 @@ class VM {
       if (e instanceof FifError) throw new FifError(e.kind, `${e.message} (in ${resolved}${e.line ? ':' + e.line : ''})`);
       throw e;
     }
-    this.callSync(new Closure(proto, []), []);
+    mod.loading = true;
+    this.importStack.push(resolved);
+    try {
+      this.callSync(new Closure(proto, []), []);
+    } finally {
+      this.importStack.pop();
+      mod.loading = false;
+    }
     return mod;
   }
 
@@ -4168,21 +4271,21 @@ class VM {
             }
             case 25/*ADD*/: {
               const b = stack[--sp], a = stack[sp - 1];
-              if (typeof a === 'number' && typeof b === 'number') { const r = a + b; if (r <= MAX_SAFE && r >= -MAX_SAFE) { stack[sp - 1] = r; break; } }
+              if (typeof a === 'number' && typeof b === 'number') { const r = a + b; if (r <= MAX_SAFE && r >= -MAX_SAFE && (!Number.isInteger(r) || (Number.isInteger(a) && Number.isInteger(b)))) { stack[sp - 1] = r; break; } }
               frame.ip = ip; fiber.sp = sp;
               stack[sp - 1] = this.binop(25/*ADD*/, a, b);
               break;
             }
             case 26/*SUB*/: {
               const b = stack[--sp], a = stack[sp - 1];
-              if (typeof a === 'number' && typeof b === 'number') { const r = a - b; if (r <= MAX_SAFE && r >= -MAX_SAFE) { stack[sp - 1] = r; break; } }
+              if (typeof a === 'number' && typeof b === 'number') { const r = a - b; if (r <= MAX_SAFE && r >= -MAX_SAFE && (!Number.isInteger(r) || (Number.isInteger(a) && Number.isInteger(b)))) { stack[sp - 1] = r; break; } }
               frame.ip = ip; fiber.sp = sp;
               stack[sp - 1] = this.binop(26/*SUB*/, a, b);
               break;
             }
             case 27/*MUL*/: {
               const b = stack[--sp], a = stack[sp - 1];
-              if (typeof a === 'number' && typeof b === 'number') { const r = a * b; if (r <= MAX_SAFE && r >= -MAX_SAFE) { stack[sp - 1] = r; break; } }
+              if (typeof a === 'number' && typeof b === 'number') { const r = a * b; if (r <= MAX_SAFE && r >= -MAX_SAFE && (!Number.isInteger(r) || (Number.isInteger(a) && Number.isInteger(b)))) { stack[sp - 1] = r; break; } }
               frame.ip = ip; fiber.sp = sp;
               stack[sp - 1] = this.binop(27/*MUL*/, a, b);
               break;
@@ -4198,6 +4301,7 @@ class VM {
               const a = stack[sp - 1];
               if (typeof a === 'number') stack[sp - 1] = -a;
               else if (typeof a === 'bigint') stack[sp - 1] = norm(-a);
+              else if (a instanceof FloatW) stack[sp - 1] = new FloatW(-a.v);
               else { frame.ip = ip; fiber.sp = sp; stack[sp - 1] = this.unaryOp('-', a); }
               break;
             }
@@ -4212,7 +4316,7 @@ class VM {
               const op = code[ip - 1], b = stack[--sp], a = stack[sp - 1];
               let r;
               if (a === b) r = true;
-              else if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) {
+              else if ((typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) && !(a instanceof FloatW) && !(b instanceof FloatW)) {
                 r = (typeof a === 'bigint' || typeof b === 'bigint') ? (isNum(a) && isNum(b) && a == b) : false; // eslint-disable-line eqeqeq
               } else { frame.ip = ip; fiber.sp = sp; r = this.equals(a, b); }
               stack[sp - 1] = op === 40/*EQ*/ ? r : !r;
@@ -4336,7 +4440,7 @@ class VM {
               for (;;) {
                 if (frame.pendingKind === 0) {
                   const rt = closure.proto.retType;
-                  if (rt !== null && !this.checkType(result, rt)) { frame.ip = ip; throw this.typeError(`the return value of ${closure.proto.name}()`, rt, result); }
+                  if (rt !== null && !this.checkType(result, rt, true)) { frame.ip = ip; throw this.typeError(`the return value of ${closure.proto.name}()`, rt, result); }
                 }
                 if (frame.defers !== null && frame.defers.length) {
                   frame.pendingKind = 1;
@@ -4368,12 +4472,12 @@ class VM {
             }
             case 18/*CHECK_TYPE*/: {
               const ts = consts[code[ip++]], ctx = consts[code[ip++]], v = stack[sp - 1];
-              if (!this.checkType(v, ts)) { frame.ip = ip; fiber.sp = sp; throw this.typeError(ctx, ts, v); }
+              if (!this.checkType(v, ts, true)) { frame.ip = ip; fiber.sp = sp; throw this.typeError(ctx, ts, v); }
               break;
             }
             case 19/*CHECK_LOCAL*/: {
               const v = stack[base + code[ip++]], ts = consts[code[ip++]], ctx = consts[code[ip++]];
-              if (!this.checkType(v, ts)) { frame.ip = ip; fiber.sp = sp; throw this.typeError(ctx, ts, v); }
+              if (!this.checkType(v, ts, true)) { frame.ip = ip; fiber.sp = sp; throw this.typeError(ctx, ts, v); }
               break;
             }
             case 83/*TEST_TYPE*/: { const ts = consts[code[ip++]]; stack[sp - 1] = this.checkType(stack[sp - 1], ts); break; }
@@ -4485,7 +4589,7 @@ class VM {
             case 69/*APPEND_LOCAL*/: { const v = stack[--sp]; stack[base + code[ip++]].push(v); break; }
             case 70/*BUILD_MAP*/: {
               const n = code[ip++], m = new Map();
-              for (let i = sp - 2 * n; i < sp; i += 2) m.set(stack[i], stack[i + 1]);
+              for (let i = sp - 2 * n; i < sp; i += 2) m.set(keyOf(stack[i]), stack[i + 1]);
               sp -= 2 * n;
               stack[sp++] = m;
               break;
@@ -4498,7 +4602,7 @@ class VM {
               else if (other !== null) throw new FifError('TypeError', `cannot spread ${typeName(other)} into a map`);
               break;
             }
-            case 73/*MAP_SET_LOCAL*/: { const v = stack[--sp], k = stack[--sp]; stack[base + code[ip++]].set(k, v); break; }
+            case 73/*MAP_SET_LOCAL*/: { const v = stack[--sp], k = stack[--sp]; stack[base + code[ip++]].set(keyOf(k), v); break; }
             case 74/*BUILD_RANGE*/: {
               const incl = code[ip++], e = stack[--sp];
               stack[sp - 1] = this.makeRange(stack[sp - 1], e, incl === 1);
@@ -4621,6 +4725,14 @@ class VM {
   undefinedGlobal(module, idx) {
     let name = '?';
     for (const [k, v] of module.names) if (v === idx) { name = k; break; }
+    if (!module.defs.has(name)) {
+      // only used, never defined: the REPL lets unknown names through until they run
+      const cands = [];
+      for (const [k, i] of module.names) if (module.globals[i] !== UNDEF) cands.push(k);
+      for (const [k, i] of this.builtins.names) if (!k.startsWith('__') && this.builtins.globals[i] !== UNDEF) cands.push(k);
+      const best = V.closestName(name, cands);
+      return new FifError('NameError', `'${name}' is not defined${best ? ` — did you mean '${best}'?` : ''}`);
+    }
     return new FifError('NameError', `'${name}' is used before it is defined`);
   }
 
@@ -4660,36 +4772,53 @@ class VM {
   }
 
   numop(op, a, b) {
+    // a Float on either side (a boxed whole float or a fractional number) makes this a float operation
+    let fl = false;
+    if (a instanceof FloatW) { a = a.v; fl = true; }
+    if (b instanceof FloatW) { b = b.v; fl = true; }
+    if (!fl && isInt(a) && isInt(b)) return this.intop(op, a, b);
+    a = Number(a); b = Number(b);
+    switch (op) {
+      case 25/*ADD*/: return mkFloat(a + b);
+      case 26/*SUB*/: return mkFloat(a - b);
+      case 27/*MUL*/: return mkFloat(a * b);
+      case 28/*DIV*/: if (b === 0) throw new FifError('ZeroDivisionError', 'division by zero'); return mkFloat(a / b);
+      case 29/*IDIV*/: if (b === 0) throw new FifError('ZeroDivisionError', 'division by zero'); return mkFloat(Math.floor(a / b));
+      case 30/*MOD*/: {
+        if (b === 0) throw new FifError('ZeroDivisionError', 'modulo by zero');
+        const r = a % b;
+        return mkFloat(r !== 0 && (r < 0) !== (b < 0) ? r + b : r);
+      }
+      case 31/*POW*/: return mkFloat(Math.pow(a, b));
+      default: throw new FifError('TypeError', `${OPSYM[op]} needs Int operands`);
+    }
+  }
+
+  // Int op Int, as JS numbers or BigInts; / always gives a Float
+  intop(op, a, b) {
     if (typeof a === 'bigint' || typeof b === 'bigint') {
-      if (isInt(a) && isInt(b) && op !== 28/*DIV*/) return this.bigop(op, toBig(a), toBig(b));
-      a = Number(a); b = Number(b);
+      if (op === 28/*DIV*/) return mkFloat(Number(a) / Number(b));
+      return this.bigop(op, toBig(a), toBig(b));
     }
     switch (op) {
-      case 25/*ADD*/: { const r = a + b; if (!Number.isSafeInteger(r) && Number.isInteger(a) && Number.isInteger(b) && Number.isFinite(r)) return norm(BigInt(a) + BigInt(b)); return r; }
-      case 26/*SUB*/: { const r = a - b; if (!Number.isSafeInteger(r) && Number.isInteger(a) && Number.isInteger(b) && Number.isFinite(r)) return norm(BigInt(a) - BigInt(b)); return r; }
-      case 27/*MUL*/: { const r = a * b; if (!Number.isSafeInteger(r) && Number.isInteger(a) && Number.isInteger(b) && Number.isFinite(r)) return norm(BigInt(a) * BigInt(b)); return r; }
-      case 28/*DIV*/: if (b === 0) throw new FifError('ZeroDivisionError', 'division by zero'); return a / b;
-      case 29/*IDIV*/:
-        if (b === 0) throw new FifError('ZeroDivisionError', 'division by zero');
-        if (Number.isInteger(a) && Number.isInteger(b)) return this.bigop(op, BigInt(a), BigInt(b));
-        return Math.floor(a / b);
+      case 25/*ADD*/: { const r = a + b; return Number.isSafeInteger(r) ? r : norm(BigInt(a) + BigInt(b)); }
+      case 26/*SUB*/: { const r = a - b; return Number.isSafeInteger(r) ? r : norm(BigInt(a) - BigInt(b)); }
+      case 27/*MUL*/: { const r = a * b; return Number.isSafeInteger(r) ? r : norm(BigInt(a) * BigInt(b)); }
+      case 28/*DIV*/: if (b === 0) throw new FifError('ZeroDivisionError', 'division by zero'); return mkFloat(a / b);
+      case 29/*IDIV*/: if (b === 0) throw new FifError('ZeroDivisionError', 'division by zero'); return this.bigop(op, BigInt(a), BigInt(b));
       case 30/*MOD*/: {
         if (b === 0) throw new FifError('ZeroDivisionError', 'modulo by zero');
         const r = a % b;
         return r !== 0 && (r < 0) !== (b < 0) ? r + b : r;
       }
       case 31/*POW*/: {
-        if (Number.isInteger(a) && Number.isInteger(b) && b >= 0) {
-          const r = Math.pow(a, b);
-          if (Number.isSafeInteger(r)) return r;
-          if (b > 1e6) throw new FifError('ValueError', 'exponent is too large');
-          return norm(BigInt(a) ** BigInt(b));
-        }
-        return Math.pow(a, b);
+        if (b < 0) return mkFloat(Math.pow(a, b));
+        const r = Math.pow(a, b);
+        if (Number.isSafeInteger(r)) return r;
+        if (b > 1e6) throw new FifError('ValueError', 'exponent is too large');
+        return norm(BigInt(a) ** BigInt(b));
       }
-      default:
-        if (!Number.isInteger(a) || !Number.isInteger(b)) throw new FifError('TypeError', `${OPSYM[op]} needs Int operands`);
-        return this.bigop(op, BigInt(a), BigInt(b));
+      default: return this.bigop(op, BigInt(a), BigInt(b));
     }
   }
 
@@ -4711,7 +4840,7 @@ class VM {
         return norm(r);
       }
       case 31/*POW*/:
-        if (y < 0n) return Number(x) ** Number(y);
+        if (y < 0n) return mkFloat(Number(x) ** Number(y));
         if (y > 1000000n) throw new FifError('ValueError', 'exponent is too large');
         return norm(x ** y);
       case 32/*BAND*/: return norm(x & y);
@@ -4741,7 +4870,7 @@ class VM {
 
   equals(a, b, depth = 0) {
     if (a === b) return true;
-    if (isNum(a) && isNum(b)) return a == b; // eslint-disable-line eqeqeq
+    if (isNum(a) && isNum(b)) return keyOf(a) == keyOf(b); // eslint-disable-line eqeqeq
     if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false;
     if (depth > 200) throw new FifError('ValueError', 'structure is too deep (or cyclic) to compare');
     if (Array.isArray(a)) {
@@ -4811,8 +4940,8 @@ class VM {
       if (typeof item !== 'string') throw new FifError('TypeError', `'in' on a Str needs a Str, got ${typeName(item)}`);
       return coll.includes(item);
     }
-    if (coll instanceof Map) return coll.has(item);
-    if (coll instanceof Set) return coll.has(item);
+    if (coll instanceof Map) return coll.has(keyOf(item));
+    if (coll instanceof Set) return coll.has(keyOf(item));
     if (coll instanceof Range) {
       if (!isNum(item)) return false;
       const x = Number(item), { start, step } = coll;
@@ -4880,7 +5009,7 @@ class VM {
     }
     if (obj instanceof Module) {
       const v = obj.get(name);
-      if (v === undefined) throw new FifError('AttributeError', `module '${obj.name}' has no member '${name}'`);
+      if (v === undefined) throw this.missingMember(obj, name);
       return v;
     }
     if (obj instanceof EnumType) {
@@ -4913,7 +5042,7 @@ class VM {
       if (i === undefined) throw new FifError('AttributeError', `${obj.type.name} has no field '${name}'`);
       const f = obj.type.fields[i];
       if (!f.mutable) throw new FifError('TypeError', `field '${name}' of ${obj.type.name} is immutable — declare it as 'var ${name}' to change it`);
-      if (f.type && !this.checkType(v, f.type)) throw this.typeError(`field '${name}' of ${obj.type.name}`, f.type, v);
+      if (f.type && !this.checkType(v, f.type, true)) throw this.typeError(`field '${name}' of ${obj.type.name}`, f.type, v);
       obj.values[i] = v;
       return;
     }
@@ -4932,7 +5061,7 @@ class VM {
 
   getIndex(obj, i) {
     if (Array.isArray(obj)) return obj[this.index(i, obj.length, 'List')];
-    if (obj instanceof Map) { const v = obj.get(i); return v === undefined ? null : v; }
+    if (obj instanceof Map) { const v = obj.get(keyOf(i)); return v === undefined ? null : v; }
     if (typeof obj === 'string') {
       if (!/[\uD800-\uDFFF]/.test(obj)) return obj[this.index(i, obj.length, 'Str')];
       const cps = Array.from(obj);
@@ -4950,7 +5079,7 @@ class VM {
 
   setIndex(obj, i, v) {
     if (Array.isArray(obj)) { obj[this.index(i, obj.length, 'List')] = v; return; }
-    if (obj instanceof Map) { obj.set(i, v); return; }
+    if (obj instanceof Map) { obj.set(keyOf(i), v); return; }
     if (typeof obj === 'string') throw new FifError('TypeError', 'strings are immutable');
     throw new FifError('TypeError', `cannot assign by index into ${typeName(obj)}`);
   }
@@ -5042,6 +5171,7 @@ class VM {
       case 'number': case 'bigint': return numStr(v);
       case 'boolean': return v ? 'true' : 'false';
     }
+    if (v instanceof FloatW) return v.toString();
     if (depth > 40) return '…';
     if (Array.isArray(v)) return '[' + v.map((x) => this.repr(x, false, depth + 1)).join(', ') + ']';
     if (v instanceof Map) {
@@ -5281,7 +5411,10 @@ const {
   Closure, BoundMethod, DONE, typeName,
 } = V;
 
-const isNum = (v) => typeof v === 'number' || typeof v === 'bigint';
+const isNum = (v) => typeof v === 'number' || typeof v === 'bigint' || v instanceof V.FloatW;
+const isFloat = (v) => v instanceof V.FloatW || (typeof v === 'number' && !Number.isInteger(v));
+const { mkFloat } = V;
+const keyOf = (k) => (k instanceof V.FloatW ? k.v : k); // whole floats are stored as plain numbers in maps and sets
 const isInt = (v) => typeof v === 'bigint' || (typeof v === 'number' && Number.isInteger(v));
 const BIG_MAX = BigInt(Number.MAX_SAFE_INTEGER);
 const norm = (b) => (b >= -BIG_MAX && b <= BIG_MAX ? Number(b) : b);
@@ -5301,15 +5434,18 @@ function toRegExp(pattern, flags) {
   try { return new RegExp(needStr('regex', pattern), flags); } catch (e) { throw new FifError('ValueError', `invalid regular expression: ${e.message}`); }
 }
 
+// round half away from zero; with digits a Float stays a Float (round(2.0, 1) is 2.0)
 function roundTo(x, nd) {
   const n = Number(x);
   if (!Number.isFinite(n)) return n;
   const sign = n < 0 ? -1 : 1;
   if (!nd) return sign * Math.round(Math.abs(n));
-  return sign * Number(Math.round(Number(Math.abs(n) + 'e' + nd)) + 'e-' + nd);
+  const r = sign * Number(Math.round(Number(Math.abs(n) + 'e' + nd)) + 'e-' + nd);
+  return isFloat(x) ? mkFloat(r) : r;
 }
 
 function toInt(x, base) {
+  if (x instanceof V.FloatW) x = x.v;
   if (typeof x === 'number') {
     if (!Number.isFinite(x)) throw new FifError('ValueError', `cannot convert ${x} to Int`);
     return Math.trunc(x) || 0;
@@ -5333,16 +5469,16 @@ function toInt(x, base) {
 }
 
 function toFloat(x) {
-  if (typeof x === 'number') return x;
-  if (typeof x === 'bigint') return Number(x);
-  if (typeof x === 'boolean') return x ? 1 : 0;
+  if (x instanceof V.FloatW) return x;
+  if (typeof x === 'number' || typeof x === 'bigint') return mkFloat(Number(x));
+  if (typeof x === 'boolean') return mkFloat(x ? 1 : 0);
   if (typeof x === 'string') {
     const s = x.trim().replace(/_/g, '').toLowerCase();
     if (s === 'inf' || s === '+inf') return Infinity;
     if (s === '-inf') return -Infinity;
     if (s === 'nan') return NaN;
     if (!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/.test(s)) throw new FifError('ValueError', `cannot convert ${JSON.stringify(x)} to Float`);
-    return parseFloat(s);
+    return mkFloat(parseFloat(s));
   }
   throw new FifError('TypeError', `cannot convert ${typeName(x)} to Float`);
 }
@@ -5367,7 +5503,7 @@ function install(vm) {
   // ───────────── types ─────────────
   const Num = typ('Num', isNum);
   typ('Int', isInt, Num);
-  typ('Float', isNum, Num);
+  typ('Float', isFloat, Num);
   typ('Str', (v) => typeof v === 'string');
   typ('Bool', (v) => typeof v === 'boolean');
   typ('Nil', (v) => v === null);
@@ -5434,7 +5570,7 @@ function install(vm) {
   def('float', (vm2, [x]) => toFloat(x));
   def('bool', (vm2, [x]) => truthy(x === undefined ? false : x));
   def('list', (vm2, [x]) => (x === undefined ? [] : arr(x).slice()));
-  def('set', (vm2, [x]) => new Set(x === undefined ? [] : arr(x)));
+  def('set', (vm2, [x]) => new Set(x === undefined ? [] : arr(x).map(keyOf)));
   def('format', (vm2, [v, spec]) => vm.format(v, needStr('format', spec)));
   def('exit', (vm2, [code]) => { throw new FifExit(code === undefined ? 0 : Number(code)); });
   def('methods', (vm2, [x]) => {
@@ -5451,7 +5587,8 @@ function install(vm) {
     if (Number(s) === 0) throw new FifError('ValueError', 'range() step cannot be 0');
     return new Range(Number(a), Number(b), Number(s), false);
   });
-  def('abs', (vm2, [x]) => (typeof x === 'bigint' ? (x < 0n ? -x : x) : Math.abs(needNum('abs', x))));
+  const absOf = (x) => (typeof x === 'bigint' ? (x < 0n ? -x : x) : x instanceof V.FloatW ? new V.FloatW(Math.abs(x.v)) : Math.abs(x));
+  def('abs', (vm2, [x]) => absOf(needNum('abs', x)));
   const extreme = (name, sign) => (vm2, args, kw) => {
     const items = args.length === 1 ? arr(args[0]) : args;
     if (!items.length) throw new FifError('ValueError', `${name}() of an empty sequence`);
@@ -5467,7 +5604,7 @@ function install(vm) {
   def('max', extreme('max', 1));
   def('sum', (vm2, [xs, start]) => {
     let acc = start === undefined ? 0 : start;
-    for (const x of arr(xs)) acc = (typeof acc === 'number' && typeof x === 'number' && Number.isSafeInteger(acc + x)) ? acc + x : vm.binop(25/*ADD*/, acc, x);
+    for (const x of arr(xs)) acc = (typeof acc === 'number' && typeof x === 'number' && Number.isInteger(acc) && Number.isInteger(x) && Number.isSafeInteger(acc + x)) ? acc + x : vm.binop(25/*ADD*/, acc, x);
     return acc;
   });
   def('round', (vm2, [x, nd]) => (typeof x === 'bigint' ? x : roundTo(needNum('round', x), nd === undefined ? 0 : needInt('round', nd))));
@@ -5483,11 +5620,11 @@ function install(vm) {
   def('reversed', (vm2, [xs]) => arr(xs).slice().reverse());
 
   // ───────────── numbers ─────────────
-  method('Num', 'abs', (vm2, x) => (typeof x === 'bigint' ? (x < 0n ? -x : x) : Math.abs(x)));
+  method('Num', 'abs', (vm2, x) => absOf(x));
   method('Num', 'round', (vm2, x, [nd]) => (typeof x === 'bigint' ? x : roundTo(x, nd === undefined ? 0 : needInt('round', nd))));
   method('Num', 'floor', (vm2, x) => (typeof x === 'bigint' ? x : Math.floor(x)));
   method('Num', 'ceil', (vm2, x) => (typeof x === 'bigint' ? x : Math.ceil(x)));
-  method('Num', 'sqrt', (vm2, x) => Math.sqrt(Number(x)));
+  method('Num', 'sqrt', (vm2, x) => mkFloat(Math.sqrt(Number(x))));
   method('Num', 'pow', (vm2, x, [y]) => vm.binop(31/*POW*/, x, y));
   method('Num', 'sign', (vm2, x) => (typeof x === 'bigint' ? (x > 0n ? 1 : x < 0n ? -1 : 0) : Math.sign(x)));
   method('Num', 'is_int', (vm2, x) => isInt(x));
@@ -5607,7 +5744,7 @@ function install(vm) {
   method('List', 'max', (vm2, xs, args, kw) => extreme('max', 1)(vm2, [xs], kw));
   method('List', 'avg mean', (vm2, xs) => {
     if (!xs.length) throw new FifError('ValueError', 'mean() of an empty list');
-    return Number(vm.callSync(B.get('sum'), [xs])) / xs.length;
+    return mkFloat(Number(vm.callSync(B.get('sum'), [xs])) / xs.length);
   });
   method('List', 'unique', (vm2, xs) => {
     const out = [];
@@ -5642,10 +5779,10 @@ function install(vm) {
   method('Map', 'keys', (vm2, m) => [...m.keys()]);
   method('Map', 'values', (vm2, m) => [...m.values()]);
   method('Map', 'items entries to_list', (vm2, m) => Array.from(m, (e) => [e[0], e[1]]));
-  method('Map', 'get', (vm2, m, [k, d]) => (m.has(k) ? m.get(k) : d === undefined ? null : d));
-  method('Map', 'set', (vm2, m, [k, v]) => { m.set(k, v); return m; });
-  method('Map', 'has contains has_key', (vm2, m, [k]) => m.has(k));
-  method('Map', 'remove delete', (vm2, m, [k]) => { const v = m.has(k) ? m.get(k) : null; m.delete(k); return v; });
+  method('Map', 'get', (vm2, m, [k, d]) => { k = keyOf(k); return m.has(k) ? m.get(k) : d === undefined ? null : d; });
+  method('Map', 'set', (vm2, m, [k, v]) => { m.set(keyOf(k), v); return m; });
+  method('Map', 'has contains has_key', (vm2, m, [k]) => m.has(keyOf(k)));
+  method('Map', 'remove delete', (vm2, m, [k]) => { k = keyOf(k); const v = m.has(k) ? m.get(k) : null; m.delete(k); return v; });
   method('Map', 'clear', (vm2, m) => { m.clear(); return m; });
   method('Map', 'is_empty', (vm2, m) => m.size === 0);
   method('Map', 'merge', (vm2, m, others) => { const out = new Map(m); for (const o of others) for (const [k, v] of o) out.set(k, v); return out; });
@@ -5656,9 +5793,9 @@ function install(vm) {
 
   // ───────────── sets ─────────────
   method('Set', 'len', (vm2, s) => s.size);
-  method('Set', 'add', (vm2, s, args) => { for (const a of args) s.add(a); return s; });
-  method('Set', 'remove discard delete', (vm2, s, [v]) => s.delete(v));
-  method('Set', 'has contains', (vm2, s, [v]) => s.has(v));
+  method('Set', 'add', (vm2, s, args) => { for (const a of args) s.add(keyOf(a)); return s; });
+  method('Set', 'remove discard delete', (vm2, s, [v]) => s.delete(keyOf(v)));
+  method('Set', 'has contains', (vm2, s, [v]) => s.has(keyOf(v)));
   method('Set', 'union', (vm2, s, [o]) => new Set([...s, ...arr(o)]));
   method('Set', 'intersection', (vm2, s, [o]) => { const b = new Set(arr(o)); return new Set([...s].filter((x) => b.has(x))); });
   method('Set', 'difference', (vm2, s, [o]) => { const b = new Set(arr(o)); return new Set([...s].filter((x) => !b.has(x))); });
@@ -5720,22 +5857,22 @@ function install(vm) {
     B.define(name, m);
     return m;
   };
-  const num1 = (fn) => (vm2, [x]) => fn(Number(needNum('math', x)));
+  const num1 = (fn) => (vm2, [x]) => mkFloat(fn(Number(needNum('math', x))));
   const gcd = (a, b) => { let x = BigInt(a), y = BigInt(b); if (x < 0n) x = -x; if (y < 0n) y = -y; while (y) [x, y] = [y, x % y]; return x; };
   mod('math', {
     pi: Math.PI, e: Math.E, tau: 2 * Math.PI, inf: Infinity, nan: NaN,
     sqrt: num1(Math.sqrt), cbrt: num1(Math.cbrt), exp: num1(Math.exp),
     sin: num1(Math.sin), cos: num1(Math.cos), tan: num1(Math.tan), asin: num1(Math.asin), acos: num1(Math.acos),
     atan: num1(Math.atan), sinh: num1(Math.sinh), cosh: num1(Math.cosh), tanh: num1(Math.tanh),
-    atan2: (vm2, [y, x]) => Math.atan2(Number(y), Number(x)),
-    log: (vm2, [x, base]) => (base === undefined ? Math.log(Number(x)) : Math.log(Number(x)) / Math.log(Number(base))),
+    atan2: (vm2, [y, x]) => mkFloat(Math.atan2(Number(y), Number(x))),
+    log: (vm2, [x, base]) => mkFloat(base === undefined ? Math.log(Number(x)) : Math.log(Number(x)) / Math.log(Number(base))),
     log2: num1(Math.log2), log10: num1(Math.log10),
     floor: (vm2, [x]) => (typeof x === 'bigint' ? x : Math.floor(needNum('floor', x))),
     ceil: (vm2, [x]) => (typeof x === 'bigint' ? x : Math.ceil(needNum('ceil', x))),
     trunc: (vm2, [x]) => (typeof x === 'bigint' ? x : Math.trunc(needNum('trunc', x))),
     round: (vm2, [x, nd]) => roundTo(needNum('round', x), nd === undefined ? 0 : Number(nd)),
-    abs: (vm2, [x]) => (typeof x === 'bigint' ? (x < 0n ? -x : x) : Math.abs(needNum('abs', x))),
-    sign: num1(Math.sign), hypot: (vm2, args) => Math.hypot(...args.map(Number)),
+    abs: (vm2, [x]) => absOf(needNum('abs', x)),
+    sign: (vm2, [x]) => Math.sign(Number(needNum('math', x))), hypot: (vm2, args) => mkFloat(Math.hypot(...args.map(Number))),
     pow: (vm2, [a, b]) => vm.binop(31/*POW*/, a, b),
     min: (vm2, args, kw) => extreme('min', -1)(vm2, args, kw), max: (vm2, args, kw) => extreme('max', 1)(vm2, args, kw),
     gcd: (vm2, [a, b]) => norm(gcd(needInt('gcd', a), needInt('gcd', b))),
@@ -5779,7 +5916,7 @@ function install(vm) {
   mod('random', {
     seed: (vm2, [n]) => { vm.randState = Number(n) >>> 0; return null; },
     random: () => rand(),
-    float: (vm2, [a, b]) => (a === undefined ? rand() : Number(a) + rand() * (Number(b) - Number(a))),
+    float: (vm2, [a, b]) => mkFloat(a === undefined ? rand() : Number(a) + rand() * (Number(b) - Number(a))),
     int: (vm2, [a, b]) => randInt(needInt('random.int', a), needInt('random.int', b)),
     choice: (vm2, [xs]) => { const a = arr(xs); if (!a.length) throw new FifError('ValueError', 'choice() from an empty sequence'); return a[Math.floor(rand() * a.length)]; },
     shuffle: (vm2, [xs]) => { needList('shuffle', xs); for (let i = xs.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [xs[i], xs[j]] = [xs[j], xs[i]]; } return xs; },
@@ -5798,6 +5935,7 @@ function install(vm) {
       case 'number': return Number.isFinite(v) ? v : null;
       case 'bigint': return Number(v);
     }
+    if (v instanceof V.FloatW) return v.v;
     if (Array.isArray(v) || v instanceof Set) return [...v].map((x) => toJS(x, depth + 1));
     if (v instanceof Range) return arr(v);
     if (v instanceof Map) { const o = {}; for (const [k, x] of v) o[vm.toStr(k)] = toJS(x, depth + 1); return o; }
@@ -6191,6 +6329,7 @@ function show(c) {
   if (c instanceof V.FnProto) return `<fn ${c.name}>`;
   if (typeof c === 'string') return JSON.stringify(c.length > 32 ? c.slice(0, 32) + '…' : c);
   if (c === null) return 'nil';
+  if (c instanceof V.FloatW) return c.toString();
   if (typeof c === 'object') return c.k ? '<type>' : c.name ? `<${c.name}>` : '<data>';
   return String(c);
 }
@@ -6284,9 +6423,11 @@ function formatCompileError(e, source) {
 async function run(source, options = {}) {
   const vm = options.vm || createVM(options);
   const file = options.file || '<main>';
+  const mod = options.module || new V.Module(file);
+  if (!options.module) vm.registerMain(file, mod);
   let proto;
   try {
-    proto = compileWith(vm, source, file, options.module || new V.Module(file), options);
+    proto = compileWith(vm, source, file, mod, options);
   } catch (e) {
     if (e instanceof V.FifError) return { ok: false, compileError: true, error: e, errorText: formatCompileError(e, source), vm };
     throw e;
@@ -6346,7 +6487,7 @@ const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>
 
 // ── syntax highlighting ──
 const KW = new Set(('let var fn return if else while for in loop break continue match struct enum trait impl and or not is spawn await yield defer try catch throw import assert do test as ' +
-  'ليكن متغير دالة أرجع ارجع إذا اذا وإلا والا طالما لكل في كرر اكسر استمر طابق هيكل تعداد سمة نفذ و أو او ليس هو انطلق انتظر أنتج انتج أجل اجل حاول التقط ارم استورد تأكد تاكد افعل اختبار باسم').split(' '));
+  'ليكن متغير دالة أرجع ارجع إذا اذا وإلا والا طالما لكل لـ في كرر اكسر استمر طابق هيكل تعداد سمة نفذ و أو او ليس هو انطلق انتظر أنتج انتج أجل اجل حاول التقط ارم استورد تأكد تاكد افعل اختبار باسم').split(' '));
 const CONSTS = new Set(['true', 'false', 'nil', 'self', 'صح', 'خطأ', 'خطا', 'عدم']);
 const TOK = /(\/\/[^\n]*|#[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|("""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?)|(\b0[xob][0-9a-fA-F_]+|\b\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?)|([\p{L}_][\p{L}\p{N}\p{M}_‌‍]*)|([\s\S])/gu;
 function highlight(src) {

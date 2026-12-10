@@ -23,18 +23,6 @@ class FnState {
   }
 }
 
-function levenshtein(a, b) {
-  const m = a.length, n = b.length;
-  if (Math.abs(m - n) > 3) return 99;
-  let prev = Array.from({ length: n + 1 }, (_, j) => j);
-  for (let i = 1; i <= m; i++) {
-    const cur = [i];
-    for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    prev = cur;
-  }
-  return prev[n];
-}
-
 class Compiler {
   constructor(vm, module, src, file, opts = {}) {
     this.vm = vm;
@@ -158,11 +146,7 @@ class Compiler {
     for (let fs = this.fs; fs; fs = fs.enclosing) for (const l of fs.locals) if (l.name && !l.name.startsWith('$')) cands.add(l.name);
     for (const k of this.module.names.keys()) cands.add(k);
     for (const k of this.builtins.names.keys()) if (!k.startsWith('__')) cands.add(k);
-    let best = null, bestD = Math.max(1, Math.floor(name.length / 3)) + 1;
-    for (const c of cands) {
-      const d = levenshtein(name, c);
-      if (d < bestD) { bestD = d; best = c; }
-    }
+    const best = V.closestName(name, cands);
     return best ? ` — did you mean '${best}'?` : '';
   }
   emitGet(r) {
@@ -212,11 +196,12 @@ class Compiler {
 
   predeclare(s) {
     const m = this.module;
+    const def = (n, mutable) => { m.declare(n, mutable); m.defs.add(n); };
     switch (s.k) {
-      case 'Let': for (const n of this.patternNames(s.pattern)) m.declare(n, s.mutable); break;
-      case 'FnDecl': case 'Struct': case 'Trait': m.declare(s.name, false); break;
-      case 'Enum': m.declare(s.name, false); for (const v of s.variants) m.declare(v.name, false); break;
-      case 'Import': m.declare(s.alias, false); break;
+      case 'Let': for (const n of this.patternNames(s.pattern)) def(n, s.mutable); break;
+      case 'FnDecl': case 'Struct': case 'Trait': def(s.name, false); break;
+      case 'Enum': def(s.name, false); for (const v of s.variants) def(v.name, false); break;
+      case 'Import': def(s.alias, false); break;
     }
   }
 
@@ -558,7 +543,7 @@ class Compiler {
   compileExpr(n, tail = false, hint = null) {
     if (n.line) this.line = n.line;
     switch (n.k) {
-      case 'Num': return this.emitConst(n.v);
+      case 'Num': return this.emitConst(n.float ? V.mkFloat(n.v) : n.v);
       case 'Str': return this.emitConst(n.v);
       case 'Bool': return this.emit(n.v ? OP.TRUE : OP.FALSE);
       case 'Nil': return this.emit(OP.NIL);
@@ -568,6 +553,12 @@ class Compiler {
       case 'MapLit': return this.compileMap(n);
       case 'ListComp': return this.compileListComp(n);
       case 'MapComp': return this.compileMapComp(n);
+      case 'SetLit': case 'SetComp': {
+        // a set is built as a list and handed to the builtin set()
+        this.emit(OP.GET_BUILTIN, this.builtins.names.get('set'));
+        if (n.k === 'SetLit') this.compileList(n); else this.compileListComp(n);
+        return this.emit(OP.CALL, 1);
+      }
       case 'Unary': return this.compileUnary(n);
       case 'Binary': this.compileExpr(n.left); this.compileExpr(n.right); return this.emit(BIN[n.op]);
       case 'Logical': return this.compileLogical(n);
@@ -753,7 +744,7 @@ class Compiler {
   }
 
   compileUnary(n) {
-    if (n.op === '-' && n.expr.k === 'Num') return this.emitConst(-n.expr.v);
+    if (n.op === '-' && n.expr.k === 'Num') return this.emitConst(n.expr.float ? V.mkFloat(-n.expr.v) : -n.expr.v);
     this.compileExpr(n.expr);
     return this.emit(n.op === '-' ? OP.NEG : n.op === 'not' ? OP.NOT : OP.BNOT);
   }

@@ -11,7 +11,7 @@ const KEYWORDS = new Set([
 // Arabic aliases. An alias of a contextual word (test, as) becomes an identifier.
 const ARABIC = new Map([
   ['ليكن', 'let'], ['متغير', 'var'], ['دالة', 'fn'], ['أرجع', 'return'], ['ارجع', 'return'],
-  ['إذا', 'if'], ['اذا', 'if'], ['وإلا', 'else'], ['والا', 'else'], ['طالما', 'while'], ['لكل', 'for'],
+  ['إذا', 'if'], ['اذا', 'if'], ['وإلا', 'else'], ['والا', 'else'], ['طالما', 'while'], ['لكل', 'for'], ['لـ', 'for'],
   ['في', 'in'], ['كرر', 'loop'], ['اكسر', 'break'], ['استمر', 'continue'], ['طابق', 'match'],
   ['هيكل', 'struct'], ['تعداد', 'enum'], ['سمة', 'trait'], ['نفذ', 'impl'], ['صح', 'true'],
   ['خطأ', 'false'], ['خطا', 'false'], ['عدم', 'nil'], ['و', 'and'], ['أو', 'or'], ['او', 'or'],
@@ -33,6 +33,8 @@ const CONT_KW = new Set(['and', 'or', 'not', 'in', 'is']);
 const ID_RE = /[\p{L}\p{Nl}_][\p{L}\p{Nl}\p{N}\p{M}_‌‍]*/uy;
 const MAX_SAFE_BIG = BigInt(Number.MAX_SAFE_INTEGER);
 const isDigit = (c) => c >= '0' && c <= '9';
+
+const UNCLOSED_INTERP = "unterminated {…} in string — for a literal brace write {{ or use single quotes '…'";
 
 class Lexer {
   constructor(src, file, line0, col0) {
@@ -129,7 +131,7 @@ class Lexer {
 
   readNumber(line, col) {
     const src = this.src, start = this.i;
-    let i = this.i, v;
+    let i = this.i, v, isFloat = false;
     const c1 = src[i + 1];
     if (src[i] === '0' && c1 && 'xXbBoO'.includes(c1)) {
       const base = c1.toLowerCase();
@@ -143,7 +145,6 @@ class Lexer {
       v = big <= MAX_SAFE_BIG ? Number(big) : big;
     } else {
       while (i < src.length && (isDigit(src[i]) || src[i] === '_')) i++;
-      let isFloat = false;
       if (src[i] === '.' && isDigit(src[i + 1])) {
         isFloat = true;
         i++;
@@ -161,6 +162,7 @@ class Lexer {
     if (i < src.length && /[\p{L}_]/u.test(src[i])) this.fail(`invalid number literal '${src.slice(start, i + 1)}'`, line, col);
     this.i = i;
     this.push('num', v, start, line, col);
+    if (isFloat) this.toks[this.toks.length - 1].float = true;
   }
 
   readString(q, line, col) {
@@ -201,9 +203,16 @@ class Lexer {
     const exprLine = this.line, exprCol = this.col(this.i), start = this.i;
     let depth = 0, spec = -1;
     for (;;) {
-      if (this.i >= n) this.fail('unterminated {…} in string', exprLine, exprCol);
+      if (this.i >= n) this.fail(UNCLOSED_INTERP, exprLine, exprCol);
       const d = src[this.i];
-      if (d === '"' || d === "'") { const j = this.skipNestedString(this.i); this.countLines(this.i, j); this.i = j; continue; }
+      if (d === '"' || d === "'") {
+        let j;
+        // a quote inside {…} that never closes usually means the { was meant as a literal brace
+        try { j = this.skipNestedString(this.i); } catch (e) { this.fail(UNCLOSED_INTERP, exprLine, exprCol); }
+        this.countLines(this.i, j);
+        this.i = j;
+        continue;
+      }
       if (d === '\n') { this.newline(this.i); this.i++; continue; }
       if (d === '(' || d === '[' || d === '{') depth++;
       else if (d === ')' || d === ']') depth--;
@@ -251,7 +260,7 @@ class Lexer {
       else if (ch === '}') { if (depth === 0) return j + 1; depth--; }
       j++;
     }
-    this.fail('unterminated {…} in string', this.line, this.col(j));
+    this.fail(UNCLOSED_INTERP, this.line, this.col(j));
   }
 
   countLines(from, to) { for (let k = from; k < to; k++) if (this.src[k] === '\n') this.newline(k); }

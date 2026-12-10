@@ -7,7 +7,10 @@ const {
   Closure, BoundMethod, DONE, typeName,
 } = V;
 
-const isNum = (v) => typeof v === 'number' || typeof v === 'bigint';
+const isNum = (v) => typeof v === 'number' || typeof v === 'bigint' || v instanceof V.FloatW;
+const isFloat = (v) => v instanceof V.FloatW || (typeof v === 'number' && !Number.isInteger(v));
+const { mkFloat } = V;
+const keyOf = (k) => (k instanceof V.FloatW ? k.v : k); // whole floats are stored as plain numbers in maps and sets
 const isInt = (v) => typeof v === 'bigint' || (typeof v === 'number' && Number.isInteger(v));
 const BIG_MAX = BigInt(Number.MAX_SAFE_INTEGER);
 const norm = (b) => (b >= -BIG_MAX && b <= BIG_MAX ? Number(b) : b);
@@ -27,15 +30,18 @@ function toRegExp(pattern, flags) {
   try { return new RegExp(needStr('regex', pattern), flags); } catch (e) { throw new FifError('ValueError', `invalid regular expression: ${e.message}`); }
 }
 
+// round half away from zero; with digits a Float stays a Float (round(2.0, 1) is 2.0)
 function roundTo(x, nd) {
   const n = Number(x);
   if (!Number.isFinite(n)) return n;
   const sign = n < 0 ? -1 : 1;
   if (!nd) return sign * Math.round(Math.abs(n));
-  return sign * Number(Math.round(Number(Math.abs(n) + 'e' + nd)) + 'e-' + nd);
+  const r = sign * Number(Math.round(Number(Math.abs(n) + 'e' + nd)) + 'e-' + nd);
+  return isFloat(x) ? mkFloat(r) : r;
 }
 
 function toInt(x, base) {
+  if (x instanceof V.FloatW) x = x.v;
   if (typeof x === 'number') {
     if (!Number.isFinite(x)) throw new FifError('ValueError', `cannot convert ${x} to Int`);
     return Math.trunc(x) || 0;
@@ -59,16 +65,16 @@ function toInt(x, base) {
 }
 
 function toFloat(x) {
-  if (typeof x === 'number') return x;
-  if (typeof x === 'bigint') return Number(x);
-  if (typeof x === 'boolean') return x ? 1 : 0;
+  if (x instanceof V.FloatW) return x;
+  if (typeof x === 'number' || typeof x === 'bigint') return mkFloat(Number(x));
+  if (typeof x === 'boolean') return mkFloat(x ? 1 : 0);
   if (typeof x === 'string') {
     const s = x.trim().replace(/_/g, '').toLowerCase();
     if (s === 'inf' || s === '+inf') return Infinity;
     if (s === '-inf') return -Infinity;
     if (s === 'nan') return NaN;
     if (!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/.test(s)) throw new FifError('ValueError', `cannot convert ${JSON.stringify(x)} to Float`);
-    return parseFloat(s);
+    return mkFloat(parseFloat(s));
   }
   throw new FifError('TypeError', `cannot convert ${typeName(x)} to Float`);
 }
@@ -93,7 +99,7 @@ function install(vm) {
   // ───────────── types ─────────────
   const Num = typ('Num', isNum);
   typ('Int', isInt, Num);
-  typ('Float', isNum, Num);
+  typ('Float', isFloat, Num);
   typ('Str', (v) => typeof v === 'string');
   typ('Bool', (v) => typeof v === 'boolean');
   typ('Nil', (v) => v === null);
@@ -160,7 +166,7 @@ function install(vm) {
   def('float', (vm2, [x]) => toFloat(x));
   def('bool', (vm2, [x]) => truthy(x === undefined ? false : x));
   def('list', (vm2, [x]) => (x === undefined ? [] : arr(x).slice()));
-  def('set', (vm2, [x]) => new Set(x === undefined ? [] : arr(x)));
+  def('set', (vm2, [x]) => new Set(x === undefined ? [] : arr(x).map(keyOf)));
   def('format', (vm2, [v, spec]) => vm.format(v, needStr('format', spec)));
   def('exit', (vm2, [code]) => { throw new FifExit(code === undefined ? 0 : Number(code)); });
   def('methods', (vm2, [x]) => {
@@ -177,7 +183,8 @@ function install(vm) {
     if (Number(s) === 0) throw new FifError('ValueError', 'range() step cannot be 0');
     return new Range(Number(a), Number(b), Number(s), false);
   });
-  def('abs', (vm2, [x]) => (typeof x === 'bigint' ? (x < 0n ? -x : x) : Math.abs(needNum('abs', x))));
+  const absOf = (x) => (typeof x === 'bigint' ? (x < 0n ? -x : x) : x instanceof V.FloatW ? new V.FloatW(Math.abs(x.v)) : Math.abs(x));
+  def('abs', (vm2, [x]) => absOf(needNum('abs', x)));
   const extreme = (name, sign) => (vm2, args, kw) => {
     const items = args.length === 1 ? arr(args[0]) : args;
     if (!items.length) throw new FifError('ValueError', `${name}() of an empty sequence`);
@@ -193,7 +200,7 @@ function install(vm) {
   def('max', extreme('max', 1));
   def('sum', (vm2, [xs, start]) => {
     let acc = start === undefined ? 0 : start;
-    for (const x of arr(xs)) acc = (typeof acc === 'number' && typeof x === 'number' && Number.isSafeInteger(acc + x)) ? acc + x : vm.binop(OP.ADD, acc, x);
+    for (const x of arr(xs)) acc = (typeof acc === 'number' && typeof x === 'number' && Number.isInteger(acc) && Number.isInteger(x) && Number.isSafeInteger(acc + x)) ? acc + x : vm.binop(OP.ADD, acc, x);
     return acc;
   });
   def('round', (vm2, [x, nd]) => (typeof x === 'bigint' ? x : roundTo(needNum('round', x), nd === undefined ? 0 : needInt('round', nd))));
@@ -209,11 +216,11 @@ function install(vm) {
   def('reversed', (vm2, [xs]) => arr(xs).slice().reverse());
 
   // ───────────── numbers ─────────────
-  method('Num', 'abs', (vm2, x) => (typeof x === 'bigint' ? (x < 0n ? -x : x) : Math.abs(x)));
+  method('Num', 'abs', (vm2, x) => absOf(x));
   method('Num', 'round', (vm2, x, [nd]) => (typeof x === 'bigint' ? x : roundTo(x, nd === undefined ? 0 : needInt('round', nd))));
   method('Num', 'floor', (vm2, x) => (typeof x === 'bigint' ? x : Math.floor(x)));
   method('Num', 'ceil', (vm2, x) => (typeof x === 'bigint' ? x : Math.ceil(x)));
-  method('Num', 'sqrt', (vm2, x) => Math.sqrt(Number(x)));
+  method('Num', 'sqrt', (vm2, x) => mkFloat(Math.sqrt(Number(x))));
   method('Num', 'pow', (vm2, x, [y]) => vm.binop(OP.POW, x, y));
   method('Num', 'sign', (vm2, x) => (typeof x === 'bigint' ? (x > 0n ? 1 : x < 0n ? -1 : 0) : Math.sign(x)));
   method('Num', 'is_int', (vm2, x) => isInt(x));
@@ -333,7 +340,7 @@ function install(vm) {
   method('List', 'max', (vm2, xs, args, kw) => extreme('max', 1)(vm2, [xs], kw));
   method('List', 'avg mean', (vm2, xs) => {
     if (!xs.length) throw new FifError('ValueError', 'mean() of an empty list');
-    return Number(vm.callSync(B.get('sum'), [xs])) / xs.length;
+    return mkFloat(Number(vm.callSync(B.get('sum'), [xs])) / xs.length);
   });
   method('List', 'unique', (vm2, xs) => {
     const out = [];
@@ -368,10 +375,10 @@ function install(vm) {
   method('Map', 'keys', (vm2, m) => [...m.keys()]);
   method('Map', 'values', (vm2, m) => [...m.values()]);
   method('Map', 'items entries to_list', (vm2, m) => Array.from(m, (e) => [e[0], e[1]]));
-  method('Map', 'get', (vm2, m, [k, d]) => (m.has(k) ? m.get(k) : d === undefined ? null : d));
-  method('Map', 'set', (vm2, m, [k, v]) => { m.set(k, v); return m; });
-  method('Map', 'has contains has_key', (vm2, m, [k]) => m.has(k));
-  method('Map', 'remove delete', (vm2, m, [k]) => { const v = m.has(k) ? m.get(k) : null; m.delete(k); return v; });
+  method('Map', 'get', (vm2, m, [k, d]) => { k = keyOf(k); return m.has(k) ? m.get(k) : d === undefined ? null : d; });
+  method('Map', 'set', (vm2, m, [k, v]) => { m.set(keyOf(k), v); return m; });
+  method('Map', 'has contains has_key', (vm2, m, [k]) => m.has(keyOf(k)));
+  method('Map', 'remove delete', (vm2, m, [k]) => { k = keyOf(k); const v = m.has(k) ? m.get(k) : null; m.delete(k); return v; });
   method('Map', 'clear', (vm2, m) => { m.clear(); return m; });
   method('Map', 'is_empty', (vm2, m) => m.size === 0);
   method('Map', 'merge', (vm2, m, others) => { const out = new Map(m); for (const o of others) for (const [k, v] of o) out.set(k, v); return out; });
@@ -382,9 +389,9 @@ function install(vm) {
 
   // ───────────── sets ─────────────
   method('Set', 'len', (vm2, s) => s.size);
-  method('Set', 'add', (vm2, s, args) => { for (const a of args) s.add(a); return s; });
-  method('Set', 'remove discard delete', (vm2, s, [v]) => s.delete(v));
-  method('Set', 'has contains', (vm2, s, [v]) => s.has(v));
+  method('Set', 'add', (vm2, s, args) => { for (const a of args) s.add(keyOf(a)); return s; });
+  method('Set', 'remove discard delete', (vm2, s, [v]) => s.delete(keyOf(v)));
+  method('Set', 'has contains', (vm2, s, [v]) => s.has(keyOf(v)));
   method('Set', 'union', (vm2, s, [o]) => new Set([...s, ...arr(o)]));
   method('Set', 'intersection', (vm2, s, [o]) => { const b = new Set(arr(o)); return new Set([...s].filter((x) => b.has(x))); });
   method('Set', 'difference', (vm2, s, [o]) => { const b = new Set(arr(o)); return new Set([...s].filter((x) => !b.has(x))); });
@@ -446,22 +453,22 @@ function install(vm) {
     B.define(name, m);
     return m;
   };
-  const num1 = (fn) => (vm2, [x]) => fn(Number(needNum('math', x)));
+  const num1 = (fn) => (vm2, [x]) => mkFloat(fn(Number(needNum('math', x))));
   const gcd = (a, b) => { let x = BigInt(a), y = BigInt(b); if (x < 0n) x = -x; if (y < 0n) y = -y; while (y) [x, y] = [y, x % y]; return x; };
   mod('math', {
     pi: Math.PI, e: Math.E, tau: 2 * Math.PI, inf: Infinity, nan: NaN,
     sqrt: num1(Math.sqrt), cbrt: num1(Math.cbrt), exp: num1(Math.exp),
     sin: num1(Math.sin), cos: num1(Math.cos), tan: num1(Math.tan), asin: num1(Math.asin), acos: num1(Math.acos),
     atan: num1(Math.atan), sinh: num1(Math.sinh), cosh: num1(Math.cosh), tanh: num1(Math.tanh),
-    atan2: (vm2, [y, x]) => Math.atan2(Number(y), Number(x)),
-    log: (vm2, [x, base]) => (base === undefined ? Math.log(Number(x)) : Math.log(Number(x)) / Math.log(Number(base))),
+    atan2: (vm2, [y, x]) => mkFloat(Math.atan2(Number(y), Number(x))),
+    log: (vm2, [x, base]) => mkFloat(base === undefined ? Math.log(Number(x)) : Math.log(Number(x)) / Math.log(Number(base))),
     log2: num1(Math.log2), log10: num1(Math.log10),
     floor: (vm2, [x]) => (typeof x === 'bigint' ? x : Math.floor(needNum('floor', x))),
     ceil: (vm2, [x]) => (typeof x === 'bigint' ? x : Math.ceil(needNum('ceil', x))),
     trunc: (vm2, [x]) => (typeof x === 'bigint' ? x : Math.trunc(needNum('trunc', x))),
     round: (vm2, [x, nd]) => roundTo(needNum('round', x), nd === undefined ? 0 : Number(nd)),
-    abs: (vm2, [x]) => (typeof x === 'bigint' ? (x < 0n ? -x : x) : Math.abs(needNum('abs', x))),
-    sign: num1(Math.sign), hypot: (vm2, args) => Math.hypot(...args.map(Number)),
+    abs: (vm2, [x]) => absOf(needNum('abs', x)),
+    sign: (vm2, [x]) => Math.sign(Number(needNum('math', x))), hypot: (vm2, args) => mkFloat(Math.hypot(...args.map(Number))),
     pow: (vm2, [a, b]) => vm.binop(OP.POW, a, b),
     min: (vm2, args, kw) => extreme('min', -1)(vm2, args, kw), max: (vm2, args, kw) => extreme('max', 1)(vm2, args, kw),
     gcd: (vm2, [a, b]) => norm(gcd(needInt('gcd', a), needInt('gcd', b))),
@@ -505,7 +512,7 @@ function install(vm) {
   mod('random', {
     seed: (vm2, [n]) => { vm.randState = Number(n) >>> 0; return null; },
     random: () => rand(),
-    float: (vm2, [a, b]) => (a === undefined ? rand() : Number(a) + rand() * (Number(b) - Number(a))),
+    float: (vm2, [a, b]) => mkFloat(a === undefined ? rand() : Number(a) + rand() * (Number(b) - Number(a))),
     int: (vm2, [a, b]) => randInt(needInt('random.int', a), needInt('random.int', b)),
     choice: (vm2, [xs]) => { const a = arr(xs); if (!a.length) throw new FifError('ValueError', 'choice() from an empty sequence'); return a[Math.floor(rand() * a.length)]; },
     shuffle: (vm2, [xs]) => { needList('shuffle', xs); for (let i = xs.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [xs[i], xs[j]] = [xs[j], xs[i]]; } return xs; },
@@ -524,6 +531,7 @@ function install(vm) {
       case 'number': return Number.isFinite(v) ? v : null;
       case 'bigint': return Number(v);
     }
+    if (v instanceof V.FloatW) return v.v;
     if (Array.isArray(v) || v instanceof Set) return [...v].map((x) => toJS(x, depth + 1));
     if (v instanceof Range) return arr(v);
     if (v instanceof Map) { const o = {}; for (const [k, x] of v) o[vm.toStr(k)] = toJS(x, depth + 1); return o; }

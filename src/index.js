@@ -54,9 +54,11 @@ function formatCompileError(e, source) {
 async function run(source, options = {}) {
   const vm = options.vm || createVM(options);
   const file = options.file || '<main>';
+  const mod = options.module || new V.Module(file);
+  if (!options.module) vm.registerMain(file, mod);
   let proto;
   try {
-    proto = compileWith(vm, source, file, options.module || new V.Module(file), options);
+    proto = compileWith(vm, source, file, mod, options);
   } catch (e) {
     if (e instanceof V.FifError) return { ok: false, compileError: true, error: e, errorText: formatCompileError(e, source), vm };
     throw e;

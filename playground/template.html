@@ -191,14 +191,17 @@ pre.ex{margin:0;padding:14px;overflow-x:auto;direction:ltr;text-align:left;font-
   <article class="topic" id="g-values">
     <div><h3>القيم ثابتة إلا إذا طلبت غير ذلك</h3>
       <p><code>let</code> تعرّف قيمة لا تتغير، و <code>var</code> قيمة يمكن تغييرها. محاولة تغيير قيمة ثابتة خطأ يُكتشف قبل التشغيل.</p>
-      <p>الأعداد الصحيحة بلا حدود مثل Python. القيم الكاذبة اثنتان فقط: <code>false</code> و <code>nil</code>.</p></div>
+      <p>الأعداد الصحيحة بلا حدود مثل Python، والقسمة <code>/</code> تعطي Float دائماً. القيم الكاذبة اثنتان فقط: <code>false</code> و <code>nil</code>.</p>
+      <p><code>{}</code> خريطة فارغة، و <code>{1, 2}</code> مجموعة، و <code>{a, b}</code> بأسماء مجردة اختصار للخريطة <code>{a: a, b: b}</code>.</p></div>
     <div class="box"><div class="boxbar"><span>fif</span><button class="try" type="button">جرّب</button></div><pre class="ex"><code>let name = "fif"          // ثابت
 var count = 0             // متغير
 count += 1
 let big = 2 ** 128        // لا يفيض أبداً
 let items = [1, 2, 3]
+let tags = {"fif", "عربي"}  // مجموعة
 let user = {name: "Sara", age: 28}
-print(name, count, big, items, user.name)</code></pre></div>
+print(name, count, big, items, tags, user.name, 7 / 2, 4 / 2)
+for key, value in user { print(key, value) }</code></pre></div>
   </article>
 
   <article class="topic" id="g-expr">
@@ -261,7 +264,7 @@ print(fib(90))</code></pre></div>
   <article class="topic" id="g-match">
     <div><h3>match تفهم شكل البيانات</h3>
       <p>الأنماط: قيم حرفية، ومدى <code>1..=9</code>، وبدائل <code>1 | 2</code>، وأنواع <code>n: Int</code>، وشروط <code>if</code>، وقوائم <code>[first, ...rest]</code>، وخرائط <code>{name}</code>، و enums <code>Some(x)</code>.</p>
-      <p>الأنماط نفسها تعمل في <code>let</code> و <code>for</code> و <code>if let</code>.</p></div>
+      <p>الأنماط نفسها تعمل في <code>let</code> و <code>for</code> و <code>if let</code>، و <code>for k, v in m</code> تفكّ كل زوج.</p></div>
     <div class="box"><div class="boxbar"><span>fif</span><button class="try" type="button">جرّب</button></div><pre class="ex"><code>fn describe(v) = match v {
   0 =&gt; "صفر"
   n: Int if n &lt; 0 =&gt; "سالب"
@@ -393,8 +396,8 @@ print(random.int(1, 6), methods(1..3).len() &gt; 5)</code></pre></div>
 
   <article class="topic" id="g-ar">
     <div><h3>اكتب بالعربية إن شئت</h3>
-      <p>كل كلمة مفتاحية لها مرادف عربي، ويمكن خلط العربية والإنجليزية في الملف نفسه، والأسماء العربية للمتغيرات والدوال مدعومة.</p>
-      <div class="kw"><span>ليكن <b>let</b></span><span>متغير <b>var</b></span><span>دالة <b>fn</b></span><span>أرجع <b>return</b></span><span>إذا <b>if</b></span><span>وإلا <b>else</b></span><span>طالما <b>while</b></span><span>لكل <b>for</b></span><span>في <b>in</b></span><span>كرر <b>loop</b></span><span>اكسر <b>break</b></span><span>استمر <b>continue</b></span><span>طابق <b>match</b></span><span>هيكل <b>struct</b></span><span>تعداد <b>enum</b></span><span>سمة <b>trait</b></span><span>نفذ <b>impl</b></span><span>صح <b>true</b></span><span>خطأ <b>false</b></span><span>عدم <b>nil</b></span><span>و <b>and</b></span><span>أو <b>or</b></span><span>ليس <b>not</b></span><span>هو <b>is</b></span><span>حاول <b>try</b></span><span>التقط <b>catch</b></span><span>ارم <b>throw</b></span><span>انطلق <b>spawn</b></span><span>انتظر <b>await</b></span><span>أنتج <b>yield</b></span><span>أجل <b>defer</b></span><span>استورد <b>import</b></span><span>تأكد <b>assert</b></span><span>افعل <b>do</b></span><span>اختبار <b>test</b></span><span>اطبع <b>print</b></span><span>طول <b>len</b></span><span>نوع <b>type</b></span><span>مدى <b>range</b></span><span>مجموع <b>sum</b></span></div></div>
+      <p>كل كلمة مفتاحية لها مرادف عربي، ويمكن خلط العربية والإنجليزية في الملف نفسه، والأسماء العربية للمتغيرات والدوال مدعومة. وتُكتب السمات هكذا: <code>نفذ مسمى لـ نقطة { … }</code>.</p>
+      <div class="kw"><span>ليكن <b>let</b></span><span>متغير <b>var</b></span><span>دالة <b>fn</b></span><span>أرجع <b>return</b></span><span>إذا <b>if</b></span><span>وإلا <b>else</b></span><span>طالما <b>while</b></span><span>لكل <b>for</b></span><span>لـ <b>for</b></span><span>في <b>in</b></span><span>كرر <b>loop</b></span><span>اكسر <b>break</b></span><span>استمر <b>continue</b></span><span>طابق <b>match</b></span><span>هيكل <b>struct</b></span><span>تعداد <b>enum</b></span><span>سمة <b>trait</b></span><span>نفذ <b>impl</b></span><span>صح <b>true</b></span><span>خطأ <b>false</b></span><span>عدم <b>nil</b></span><span>و <b>and</b></span><span>أو <b>or</b></span><span>ليس <b>not</b></span><span>هو <b>is</b></span><span>حاول <b>try</b></span><span>التقط <b>catch</b></span><span>ارم <b>throw</b></span><span>انطلق <b>spawn</b></span><span>انتظر <b>await</b></span><span>أنتج <b>yield</b></span><span>أجل <b>defer</b></span><span>استورد <b>import</b></span><span>تأكد <b>assert</b></span><span>افعل <b>do</b></span><span>اختبار <b>test</b></span><span>اطبع <b>print</b></span><span>طول <b>len</b></span><span>نوع <b>type</b></span><span>مدى <b>range</b></span><span>مجموع <b>sum</b></span></div></div>
     <div class="box"><div class="boxbar"><span>fif</span><button class="try" type="button">جرّب</button></div><pre class="ex"><code>دالة مربع(س) = س * س
 ليكن الأرقام = [1, 2, 3, 4]
 لكل ن في الأرقام {
@@ -486,7 +489,7 @@ const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>
 
 // ── syntax highlighting ──
 const KW = new Set(('let var fn return if else while for in loop break continue match struct enum trait impl and or not is spawn await yield defer try catch throw import assert do test as ' +
-  'ليكن متغير دالة أرجع ارجع إذا اذا وإلا والا طالما لكل في كرر اكسر استمر طابق هيكل تعداد سمة نفذ و أو او ليس هو انطلق انتظر أنتج انتج أجل اجل حاول التقط ارم استورد تأكد تاكد افعل اختبار باسم').split(' '));
+  'ليكن متغير دالة أرجع ارجع إذا اذا وإلا والا طالما لكل لـ في كرر اكسر استمر طابق هيكل تعداد سمة نفذ و أو او ليس هو انطلق انتظر أنتج انتج أجل اجل حاول التقط ارم استورد تأكد تاكد افعل اختبار باسم').split(' '));
 const CONSTS = new Set(['true', 'false', 'nil', 'self', 'صح', 'خطأ', 'خطا', 'عدم']);
 const TOK = /(\/\/[^\n]*|#[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|("""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?)|(\b0[xob][0-9a-fA-F_]+|\b\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?)|([\p{L}_][\p{L}\p{N}\p{M}_‌‍]*)|([\s\S])/gu;
 function highlight(src) {

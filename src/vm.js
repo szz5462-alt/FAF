@@ -5,6 +5,7 @@ const { OP } = require('./opcodes');
 const {
   UNDEF, DONE, BLOCK, CLOSED, FifError, FifThrow, FifExit, Closure, Upvalue, Native, BoundMethod, BuiltinType,
   StructType, Instance, EnumType, Variant, EnumValue, Trait, Range, Module, Channel, Task, Generator, typeName,
+  FloatW, mkFloat,
 } = V;
 
 const MAX_FRAMES = 200000;
@@ -17,7 +18,9 @@ const OPSYM = { [OP.ADD]: '+', [OP.SUB]: '-', [OP.MUL]: '*', [OP.DIV]: '/', [OP.
 
 const norm = (b) => (b >= BIG_MIN && b <= BIG_MAX ? Number(b) : b);
 const isInt = (v) => typeof v === 'bigint' || (typeof v === 'number' && Number.isInteger(v));
-const isNum = (v) => typeof v === 'number' || typeof v === 'bigint';
+const isNum = (v) => typeof v === 'number' || typeof v === 'bigint' || v instanceof FloatW;
+// a Map or Set key: whole floats are stored as the plain number, so m[1.0] and m[1] are the same entry
+const keyOf = (k) => (k instanceof FloatW ? k.v : k);
 const toBig = (v) => (typeof v === 'bigint' ? v : BigInt(v));
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 // The JS engine ran out of stack (V8/Safari: "Maximum call stack size exceeded", Firefox: "too much
@@ -37,6 +40,7 @@ const hostYield = (() => {
 const hostSleep = (ms) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
 
 function numStr(n) {
+  if (n instanceof FloatW) return n.toString();
   if (typeof n === 'bigint') return n.toString();
   if (n !== n) return 'nan';
   if (n === Infinity) return 'inf';
@@ -93,6 +97,7 @@ class VM {
     this.builtins = new Module('builtins');
     this.types = Object.create(null);
     this.modules = new Map();
+    this.importStack = []; // files whose top level is running, outermost first
     this.runQueue = [];
     this.timers = [];
     this.current = null;
@@ -177,7 +182,7 @@ class VM {
       }
       if (callee.types) {
         callee.types.forEach((ts, i) => {
-          if (ts && !this.checkType(args[i], ts)) throw this.typeError(`field '${callee.fields[i]}' of ${callee.name}`, ts, args[i]);
+          if (ts && !this.checkType(args[i], ts, true)) throw this.typeError(`field '${callee.fields[i]}' of ${callee.name}`, ts, args[i]);
         });
       }
       stack[at] = new EnumValue(callee, args);
@@ -325,7 +330,7 @@ class VM {
       }
     } else if (recv instanceof Module) {
       const v = recv.get(name);
-      if (v === undefined) throw new FifError('AttributeError', `module '${recv.name}' has no member '${name}'`);
+      if (v === undefined) throw this.missingMember(recv, name);
       fiber.stack[at] = v;
       return this.callValue(fiber, v, argc, kw, false);
     }
@@ -379,6 +384,7 @@ class VM {
       case 'string': return T.Str;
       case 'boolean': return T.Bool;
     }
+    if (v instanceof FloatW) return T.Float;
     if (Array.isArray(v)) return T.List;
     if (v instanceof Map) return T.Map;
     if (v instanceof Set) return T.Set;
@@ -605,18 +611,19 @@ class VM {
   }
 
   // ───────────── types ─────────────
-  checkType(v, s) {
+  // widen: a type annotation, where an Int is accepted for a Float (as in most typed languages)
+  checkType(v, s, widen = false) {
     switch (s.k) {
       case 'name': {
         const T = s.mod.globals[s.idx];
         if (T === UNDEF || T === undefined) throw new FifError('NameError', `type '${s.name}' is not defined yet`);
-        if (!this.isType(v, T)) return false;
-        if (s.elem && (Array.isArray(v) || v instanceof Set)) { for (const x of v) if (!this.checkType(x, s.elem)) return false; }
-        if (s.key && v instanceof Map) { for (const [k, x] of v) if (!this.checkType(k, s.key) || !this.checkType(x, s.val)) return false; }
+        if (!this.isType(v, T) && !(widen && T === this.types.Float && isInt(v))) return false;
+        if (s.elem && (Array.isArray(v) || v instanceof Set)) { for (const x of v) if (!this.checkType(x, s.elem, widen)) return false; }
+        if (s.key && v instanceof Map) { for (const [k, x] of v) if (!this.checkType(k, s.key, widen) || !this.checkType(x, s.val, widen)) return false; }
         return true;
       }
-      case 'opt': return v === null || this.checkType(v, s.inner);
-      case 'union': for (const it of s.items) if (this.checkType(v, it)) return true; return false;
+      case 'opt': return v === null || this.checkType(v, s.inner, widen);
+      case 'union': for (const it of s.items) if (this.checkType(v, it, widen)) return true; return false;
     }
     return false;
   }
@@ -665,12 +672,38 @@ class VM {
   }
 
   // import "path": compile and run another file once, as its own module
+  // The program's own file is a module too, so a file that imports it back gets it instead of running it again.
+  registerMain(file, mod) {
+    const host = this.options;
+    if (!host.resolvePath || !file || file.startsWith('<')) return;
+    const resolved = host.resolvePath(file, null);
+    mod.name = resolved.split(/[\\/]/).pop().replace(/\.fif$/, '');
+    mod.loading = true;
+    this.modules.set(resolved, mod);
+    this.importStack = [resolved];
+  }
+
+  missingMember(mod, name) {
+    let msg = `module '${mod.name}' has no member '${name}'`;
+    if (mod.loading && mod.names.has(name)) {
+      const base = (p) => p.split(/[\\/]/).pop();
+      msg += ` yet: ${mod.name}.fif is still loading`;
+      if (mod.cycle) msg += ` (circular import: ${mod.cycle.map(base).join(' → ')})`;
+    }
+    return new FifError('AttributeError', msg);
+  }
+
   importModule(path, fromFile) {
     const host = this.options;
     if (!host.readFile) throw new FifError('ImportError', `import is not available here (no file system): "${path}"`);
     const resolved = host.resolvePath ? host.resolvePath(path, fromFile) : path;
     const cached = this.modules.get(resolved);
-    if (cached) return cached;
+    if (cached) {
+      // importing a file whose top level is still running: remember the cycle for a clearer error later
+      const at = this.importStack.indexOf(resolved);
+      if (cached.loading && at >= 0 && !cached.cycle) cached.cycle = [...this.importStack.slice(at), resolved];
+      return cached;
+    }
     let src;
     try { src = host.readFile(resolved); } catch (e) { throw new FifError('ImportError', `cannot read "${path}": ${e.message}`); }
     const mod = new Module(resolved.split(/[\\/]/).pop().replace(/\.fif$/, ''));
@@ -680,7 +713,14 @@ class VM {
       if (e instanceof FifError) throw new FifError(e.kind, `${e.message} (in ${resolved}${e.line ? ':' + e.line : ''})`);
       throw e;
     }
-    this.callSync(new Closure(proto, []), []);
+    mod.loading = true;
+    this.importStack.push(resolved);
+    try {
+      this.callSync(new Closure(proto, []), []);
+    } finally {
+      this.importStack.pop();
+      mod.loading = false;
+    }
     return mod;
   }
 
@@ -797,21 +837,21 @@ class VM {
             }
             case OP.ADD: {
               const b = stack[--sp], a = stack[sp - 1];
-              if (typeof a === 'number' && typeof b === 'number') { const r = a + b; if (r <= MAX_SAFE && r >= -MAX_SAFE) { stack[sp - 1] = r; break; } }
+              if (typeof a === 'number' && typeof b === 'number') { const r = a + b; if (r <= MAX_SAFE && r >= -MAX_SAFE && (!Number.isInteger(r) || (Number.isInteger(a) && Number.isInteger(b)))) { stack[sp - 1] = r; break; } }
               frame.ip = ip; fiber.sp = sp;
               stack[sp - 1] = this.binop(OP.ADD, a, b);
               break;
             }
             case OP.SUB: {
               const b = stack[--sp], a = stack[sp - 1];
-              if (typeof a === 'number' && typeof b === 'number') { const r = a - b; if (r <= MAX_SAFE && r >= -MAX_SAFE) { stack[sp - 1] = r; break; } }
+              if (typeof a === 'number' && typeof b === 'number') { const r = a - b; if (r <= MAX_SAFE && r >= -MAX_SAFE && (!Number.isInteger(r) || (Number.isInteger(a) && Number.isInteger(b)))) { stack[sp - 1] = r; break; } }
               frame.ip = ip; fiber.sp = sp;
               stack[sp - 1] = this.binop(OP.SUB, a, b);
               break;
             }
             case OP.MUL: {
               const b = stack[--sp], a = stack[sp - 1];
-              if (typeof a === 'number' && typeof b === 'number') { const r = a * b; if (r <= MAX_SAFE && r >= -MAX_SAFE) { stack[sp - 1] = r; break; } }
+              if (typeof a === 'number' && typeof b === 'number') { const r = a * b; if (r <= MAX_SAFE && r >= -MAX_SAFE && (!Number.isInteger(r) || (Number.isInteger(a) && Number.isInteger(b)))) { stack[sp - 1] = r; break; } }
               frame.ip = ip; fiber.sp = sp;
               stack[sp - 1] = this.binop(OP.MUL, a, b);
               break;
@@ -827,6 +867,7 @@ class VM {
               const a = stack[sp - 1];
               if (typeof a === 'number') stack[sp - 1] = -a;
               else if (typeof a === 'bigint') stack[sp - 1] = norm(-a);
+              else if (a instanceof FloatW) stack[sp - 1] = new FloatW(-a.v);
               else { frame.ip = ip; fiber.sp = sp; stack[sp - 1] = this.unaryOp('-', a); }
               break;
             }
@@ -841,7 +882,7 @@ class VM {
               const op = code[ip - 1], b = stack[--sp], a = stack[sp - 1];
               let r;
               if (a === b) r = true;
-              else if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) {
+              else if ((typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) && !(a instanceof FloatW) && !(b instanceof FloatW)) {
                 r = (typeof a === 'bigint' || typeof b === 'bigint') ? (isNum(a) && isNum(b) && a == b) : false; // eslint-disable-line eqeqeq
               } else { frame.ip = ip; fiber.sp = sp; r = this.equals(a, b); }
               stack[sp - 1] = op === OP.EQ ? r : !r;
@@ -965,7 +1006,7 @@ class VM {
               for (;;) {
                 if (frame.pendingKind === 0) {
                   const rt = closure.proto.retType;
-                  if (rt !== null && !this.checkType(result, rt)) { frame.ip = ip; throw this.typeError(`the return value of ${closure.proto.name}()`, rt, result); }
+                  if (rt !== null && !this.checkType(result, rt, true)) { frame.ip = ip; throw this.typeError(`the return value of ${closure.proto.name}()`, rt, result); }
                 }
                 if (frame.defers !== null && frame.defers.length) {
                   frame.pendingKind = 1;
@@ -997,12 +1038,12 @@ class VM {
             }
             case OP.CHECK_TYPE: {
               const ts = consts[code[ip++]], ctx = consts[code[ip++]], v = stack[sp - 1];
-              if (!this.checkType(v, ts)) { frame.ip = ip; fiber.sp = sp; throw this.typeError(ctx, ts, v); }
+              if (!this.checkType(v, ts, true)) { frame.ip = ip; fiber.sp = sp; throw this.typeError(ctx, ts, v); }
               break;
             }
             case OP.CHECK_LOCAL: {
               const v = stack[base + code[ip++]], ts = consts[code[ip++]], ctx = consts[code[ip++]];
-              if (!this.checkType(v, ts)) { frame.ip = ip; fiber.sp = sp; throw this.typeError(ctx, ts, v); }
+              if (!this.checkType(v, ts, true)) { frame.ip = ip; fiber.sp = sp; throw this.typeError(ctx, ts, v); }
               break;
             }
             case OP.TEST_TYPE: { const ts = consts[code[ip++]]; stack[sp - 1] = this.checkType(stack[sp - 1], ts); break; }
@@ -1114,7 +1155,7 @@ class VM {
             case OP.APPEND_LOCAL: { const v = stack[--sp]; stack[base + code[ip++]].push(v); break; }
             case OP.BUILD_MAP: {
               const n = code[ip++], m = new Map();
-              for (let i = sp - 2 * n; i < sp; i += 2) m.set(stack[i], stack[i + 1]);
+              for (let i = sp - 2 * n; i < sp; i += 2) m.set(keyOf(stack[i]), stack[i + 1]);
               sp -= 2 * n;
               stack[sp++] = m;
               break;
@@ -1127,7 +1168,7 @@ class VM {
               else if (other !== null) throw new FifError('TypeError', `cannot spread ${typeName(other)} into a map`);
               break;
             }
-            case OP.MAP_SET_LOCAL: { const v = stack[--sp], k = stack[--sp]; stack[base + code[ip++]].set(k, v); break; }
+            case OP.MAP_SET_LOCAL: { const v = stack[--sp], k = stack[--sp]; stack[base + code[ip++]].set(keyOf(k), v); break; }
             case OP.BUILD_RANGE: {
               const incl = code[ip++], e = stack[--sp];
               stack[sp - 1] = this.makeRange(stack[sp - 1], e, incl === 1);
@@ -1250,6 +1291,14 @@ class VM {
   undefinedGlobal(module, idx) {
     let name = '?';
     for (const [k, v] of module.names) if (v === idx) { name = k; break; }
+    if (!module.defs.has(name)) {
+      // only used, never defined: the REPL lets unknown names through until they run
+      const cands = [];
+      for (const [k, i] of module.names) if (module.globals[i] !== UNDEF) cands.push(k);
+      for (const [k, i] of this.builtins.names) if (!k.startsWith('__') && this.builtins.globals[i] !== UNDEF) cands.push(k);
+      const best = V.closestName(name, cands);
+      return new FifError('NameError', `'${name}' is not defined${best ? ` — did you mean '${best}'?` : ''}`);
+    }
     return new FifError('NameError', `'${name}' is used before it is defined`);
   }
 
@@ -1289,36 +1338,53 @@ class VM {
   }
 
   numop(op, a, b) {
+    // a Float on either side (a boxed whole float or a fractional number) makes this a float operation
+    let fl = false;
+    if (a instanceof FloatW) { a = a.v; fl = true; }
+    if (b instanceof FloatW) { b = b.v; fl = true; }
+    if (!fl && isInt(a) && isInt(b)) return this.intop(op, a, b);
+    a = Number(a); b = Number(b);
+    switch (op) {
+      case OP.ADD: return mkFloat(a + b);
+      case OP.SUB: return mkFloat(a - b);
+      case OP.MUL: return mkFloat(a * b);
+      case OP.DIV: if (b === 0) throw new FifError('ZeroDivisionError', 'division by zero'); return mkFloat(a / b);
+      case OP.IDIV: if (b === 0) throw new FifError('ZeroDivisionError', 'division by zero'); return mkFloat(Math.floor(a / b));
+      case OP.MOD: {
+        if (b === 0) throw new FifError('ZeroDivisionError', 'modulo by zero');
+        const r = a % b;
+        return mkFloat(r !== 0 && (r < 0) !== (b < 0) ? r + b : r);
+      }
+      case OP.POW: return mkFloat(Math.pow(a, b));
+      default: throw new FifError('TypeError', `${OPSYM[op]} needs Int operands`);
+    }
+  }
+
+  // Int op Int, as JS numbers or BigInts; / always gives a Float
+  intop(op, a, b) {
     if (typeof a === 'bigint' || typeof b === 'bigint') {
-      if (isInt(a) && isInt(b) && op !== OP.DIV) return this.bigop(op, toBig(a), toBig(b));
-      a = Number(a); b = Number(b);
+      if (op === OP.DIV) return mkFloat(Number(a) / Number(b));
+      return this.bigop(op, toBig(a), toBig(b));
     }
     switch (op) {
-      case OP.ADD: { const r = a + b; if (!Number.isSafeInteger(r) && Number.isInteger(a) && Number.isInteger(b) && Number.isFinite(r)) return norm(BigInt(a) + BigInt(b)); return r; }
-      case OP.SUB: { const r = a - b; if (!Number.isSafeInteger(r) && Number.isInteger(a) && Number.isInteger(b) && Number.isFinite(r)) return norm(BigInt(a) - BigInt(b)); return r; }
-      case OP.MUL: { const r = a * b; if (!Number.isSafeInteger(r) && Number.isInteger(a) && Number.isInteger(b) && Number.isFinite(r)) return norm(BigInt(a) * BigInt(b)); return r; }
-      case OP.DIV: if (b === 0) throw new FifError('ZeroDivisionError', 'division by zero'); return a / b;
-      case OP.IDIV:
-        if (b === 0) throw new FifError('ZeroDivisionError', 'division by zero');
-        if (Number.isInteger(a) && Number.isInteger(b)) return this.bigop(op, BigInt(a), BigInt(b));
-        return Math.floor(a / b);
+      case OP.ADD: { const r = a + b; return Number.isSafeInteger(r) ? r : norm(BigInt(a) + BigInt(b)); }
+      case OP.SUB: { const r = a - b; return Number.isSafeInteger(r) ? r : norm(BigInt(a) - BigInt(b)); }
+      case OP.MUL: { const r = a * b; return Number.isSafeInteger(r) ? r : norm(BigInt(a) * BigInt(b)); }
+      case OP.DIV: if (b === 0) throw new FifError('ZeroDivisionError', 'division by zero'); return mkFloat(a / b);
+      case OP.IDIV: if (b === 0) throw new FifError('ZeroDivisionError', 'division by zero'); return this.bigop(op, BigInt(a), BigInt(b));
       case OP.MOD: {
         if (b === 0) throw new FifError('ZeroDivisionError', 'modulo by zero');
         const r = a % b;
         return r !== 0 && (r < 0) !== (b < 0) ? r + b : r;
       }
       case OP.POW: {
-        if (Number.isInteger(a) && Number.isInteger(b) && b >= 0) {
-          const r = Math.pow(a, b);
-          if (Number.isSafeInteger(r)) return r;
-          if (b > 1e6) throw new FifError('ValueError', 'exponent is too large');
-          return norm(BigInt(a) ** BigInt(b));
-        }
-        return Math.pow(a, b);
+        if (b < 0) return mkFloat(Math.pow(a, b));
+        const r = Math.pow(a, b);
+        if (Number.isSafeInteger(r)) return r;
+        if (b > 1e6) throw new FifError('ValueError', 'exponent is too large');
+        return norm(BigInt(a) ** BigInt(b));
       }
-      default:
-        if (!Number.isInteger(a) || !Number.isInteger(b)) throw new FifError('TypeError', `${OPSYM[op]} needs Int operands`);
-        return this.bigop(op, BigInt(a), BigInt(b));
+      default: return this.bigop(op, BigInt(a), BigInt(b));
     }
   }
 
@@ -1340,7 +1406,7 @@ class VM {
         return norm(r);
       }
       case OP.POW:
-        if (y < 0n) return Number(x) ** Number(y);
+        if (y < 0n) return mkFloat(Number(x) ** Number(y));
         if (y > 1000000n) throw new FifError('ValueError', 'exponent is too large');
         return norm(x ** y);
       case OP.BAND: return norm(x & y);
@@ -1370,7 +1436,7 @@ class VM {
 
   equals(a, b, depth = 0) {
     if (a === b) return true;
-    if (isNum(a) && isNum(b)) return a == b; // eslint-disable-line eqeqeq
+    if (isNum(a) && isNum(b)) return keyOf(a) == keyOf(b); // eslint-disable-line eqeqeq
     if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false;
     if (depth > 200) throw new FifError('ValueError', 'structure is too deep (or cyclic) to compare');
     if (Array.isArray(a)) {
@@ -1440,8 +1506,8 @@ class VM {
       if (typeof item !== 'string') throw new FifError('TypeError', `'in' on a Str needs a Str, got ${typeName(item)}`);
       return coll.includes(item);
     }
-    if (coll instanceof Map) return coll.has(item);
-    if (coll instanceof Set) return coll.has(item);
+    if (coll instanceof Map) return coll.has(keyOf(item));
+    if (coll instanceof Set) return coll.has(keyOf(item));
     if (coll instanceof Range) {
       if (!isNum(item)) return false;
       const x = Number(item), { start, step } = coll;
@@ -1509,7 +1575,7 @@ class VM {
     }
     if (obj instanceof Module) {
       const v = obj.get(name);
-      if (v === undefined) throw new FifError('AttributeError', `module '${obj.name}' has no member '${name}'`);
+      if (v === undefined) throw this.missingMember(obj, name);
       return v;
     }
     if (obj instanceof EnumType) {
@@ -1542,7 +1608,7 @@ class VM {
       if (i === undefined) throw new FifError('AttributeError', `${obj.type.name} has no field '${name}'`);
       const f = obj.type.fields[i];
       if (!f.mutable) throw new FifError('TypeError', `field '${name}' of ${obj.type.name} is immutable — declare it as 'var ${name}' to change it`);
-      if (f.type && !this.checkType(v, f.type)) throw this.typeError(`field '${name}' of ${obj.type.name}`, f.type, v);
+      if (f.type && !this.checkType(v, f.type, true)) throw this.typeError(`field '${name}' of ${obj.type.name}`, f.type, v);
       obj.values[i] = v;
       return;
     }
@@ -1561,7 +1627,7 @@ class VM {
 
   getIndex(obj, i) {
     if (Array.isArray(obj)) return obj[this.index(i, obj.length, 'List')];
-    if (obj instanceof Map) { const v = obj.get(i); return v === undefined ? null : v; }
+    if (obj instanceof Map) { const v = obj.get(keyOf(i)); return v === undefined ? null : v; }
     if (typeof obj === 'string') {
       if (!/[\uD800-\uDFFF]/.test(obj)) return obj[this.index(i, obj.length, 'Str')];
       const cps = Array.from(obj);
@@ -1579,7 +1645,7 @@ class VM {
 
   setIndex(obj, i, v) {
     if (Array.isArray(obj)) { obj[this.index(i, obj.length, 'List')] = v; return; }
-    if (obj instanceof Map) { obj.set(i, v); return; }
+    if (obj instanceof Map) { obj.set(keyOf(i), v); return; }
     if (typeof obj === 'string') throw new FifError('TypeError', 'strings are immutable');
     throw new FifError('TypeError', `cannot assign by index into ${typeName(obj)}`);
   }
@@ -1671,6 +1737,7 @@ class VM {
       case 'number': case 'bigint': return numStr(v);
       case 'boolean': return v ? 'true' : 'false';
     }
+    if (v instanceof FloatW) return v.toString();
     if (depth > 40) return '…';
     if (Array.isArray(v)) return '[' + v.map((x) => this.repr(x, false, depth + 1)).join(', ') + ']';
     if (v instanceof Map) {
