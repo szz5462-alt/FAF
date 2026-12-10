@@ -90,6 +90,22 @@ a{color:inherit}button,select{font:inherit;color:inherit}
 .stdin summary{padding:8px 14px;cursor:pointer;font-size:14px;color:var(--soft)}
 #stdin{display:block;width:100%;border:0;border-top:1px solid var(--rule);padding:10px 14px;background:var(--panel);font-size:14px;resize:vertical;outline-offset:-3px}
 .hint{font-size:14px;color:var(--soft);margin:10px 0 0}
+.stepband{position:absolute;left:0;right:0;height:var(--lh);background:color-mix(in srgb,var(--amber) 26%,transparent);box-shadow:inset 4px 0 var(--amber);pointer-events:none}
+.trace{flex:1;display:flex;flex-direction:column;min-height:0;background:var(--bg)}
+.tbar{display:flex;align-items:center;gap:8px;padding:10px 12px;direction:ltr;border-bottom:1px solid var(--rule)}
+.tbar button{flex:none;display:grid;place-items:center;width:44px;height:44px;border:2px solid var(--ink);border-radius:50%;background:var(--bg);cursor:pointer}
+.tbar button:disabled{opacity:.35;cursor:default}
+#scrub{flex:1;height:44px;accent-color:var(--amber)}
+.tpos{margin:0;padding:8px 14px;font-size:14px;color:var(--soft)}
+.tvars{list-style:none;margin:0;padding:4px 10px;overflow:auto;flex:1;min-height:60px;direction:ltr}
+.tvars button{display:flex;gap:6px;width:100%;padding:6px 8px;border:0;border-radius:8px;background:none;text-align:left;font:13.5px/1.5 "JetBrains Mono","IBM Plex Sans Arabic",monospace;cursor:pointer;unicode-bidi:plaintext}
+.tvars button:hover{background:var(--panel)}
+.tvars .n{color:var(--k);flex:none}.tvars .v{overflow-wrap:anywhere}.tvars .w{margin-left:auto;color:var(--soft);font-size:12px;flex:none}
+.tvars .chg{background:color-mix(in srgb,var(--amber) 18%,transparent)}
+.twhy{margin:0 10px 8px;padding:10px 12px;border-radius:10px;background:var(--panel);font-size:14px}
+.twhy button{margin-inline-start:8px;height:32px;padding:0 12px;border:2px solid var(--ink);border-radius:999px;background:var(--bg);font-weight:600;cursor:pointer}
+.tout{margin:0;padding:8px 14px;max-height:30%;overflow:auto;border-top:1px solid var(--rule);font-size:13px;white-space:pre-wrap;color:var(--soft)}
+.tout:empty{display:none}
 @media(max-width:820px){.ide{grid-template-columns:minmax(0,1fr);height:auto}.editor{height:min(54svh,480px);min-height:280px}.outp{height:320px}.hl,#code{font-size:16px}.acts{margin-inline-start:0}.acts button{padding:0 13px}}
 </style>
 <section id="play" class="play band" aria-label="ساحة التجريب">
@@ -99,6 +115,7 @@ a{color:inherit}button,select{font:inherit;color:inherit}
       <button id="run" type="button"><svg viewBox="0 0 12 14" aria-hidden="true"><path d="M0 0l12 7-12 7z"/></svg>تشغيل</button>
       <button id="stop" type="button" disabled>إيقاف</button>
       <button id="tests" type="button">الاختبارات</button>
+      <button id="trace" type="button">تتبّع</button>
       <button id="copy" type="button">نسخ</button>
     </div>
   </div>
@@ -107,6 +124,7 @@ a{color:inherit}button,select{font:inherit;color:inherit}
       <div class="gutter" aria-hidden="true"><div id="gutter">1</div></div>
       <div class="cw">
         <div id="errband" class="errband" hidden></div>
+        <div id="stepband" class="stepband" hidden></div>
         <pre id="hl" class="hl" aria-hidden="true"></pre>
         <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="كود fif"></textarea>
       </div>
@@ -115,14 +133,26 @@ a{color:inherit}button,select{font:inherit;color:inherit}
       <div class="otabs" role="tablist">
         <button id="tab-out" type="button" role="tab" aria-selected="true">المخرجات</button>
         <button id="tab-bc" type="button" role="tab" aria-selected="false">Bytecode</button>
+        <button id="tab-trace" type="button" role="tab" aria-selected="false">التتبّع</button>
         <span id="status" class="status" data-k="idle" aria-live="polite">جاهز</span>
       </div>
       <pre id="console" class="console" dir="ltr" role="log"></pre>
       <pre id="bytecode" class="console" dir="ltr" hidden></pre>
+      <div id="tracepanel" class="trace" hidden>
+        <div class="tbar">
+          <button id="tprev" type="button" aria-label="الخطوة السابقة"><svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"><path d="M8 2 2 8l6 6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <input id="scrub" type="range" min="0" max="0" value="0" aria-label="الخطوة">
+          <button id="tnext" type="button" aria-label="الخطوة التالية"><svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"><path d="m2 2 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+        <p id="tpos" class="tpos" aria-live="polite">اضغط «تتبّع» ليُسجَّل البرنامج سطراً سطراً، ثم تنقّل بين الخطوات واضغط أي متغير لتعرف من أين جاءت قيمته.</p>
+        <ul id="tvars" class="tvars"></ul>
+        <p id="twhy" class="twhy" hidden></p>
+        <pre id="tout" class="tout" dir="ltr"></pre>
+      </div>
       <details class="stdin"><summary>مدخلات البرنامج لدالة input()</summary><textarea id="stdin" dir="ltr" rows="3" placeholder="سطر لكل استدعاء input()"></textarea></details>
     </div>
   </div>
-  <p class="hint">يعمل البرنامج داخل متصفحك. اضغط Ctrl + Enter للتشغيل، ويُحفظ كودك في هذا المتصفح تلقائياً.</p>
+  <p class="hint">يعمل البرنامج داخل متصفحك. اضغط Ctrl + Enter للتشغيل، و«تتبّع» لترجع في الزمن خطوة خطوة، ويُحفظ كودك في هذا المتصفح تلقائياً.</p>
 </section>
 
 <style>
@@ -187,7 +217,7 @@ pre.ex{margin:0;padding:14px;overflow-x:auto;direction:ltr;text-align:left;font-
 <section id="guide" class="band guide">
   <h2>دليل fif في صفحة واحدة</h2>
   <p class="lead">كل مثال هنا يعمل كما هو. اضغط «جرّب» لينتقل إلى الساحة ويعمل فوراً.</p>
-  <nav class="toc" aria-label="مواضيع الدليل"><a href="#g-values">القيم</a><a href="#g-expr">التعابير</a><a href="#g-text">النصوص</a><a href="#g-fn">الدوال</a><a href="#g-match">الأنماط</a><a href="#g-types">الهياكل</a><a href="#g-errors">الأخطاء</a><a href="#g-annot">الأنواع</a><a href="#g-async">التزامن</a><a href="#g-gen">المولّدات</a><a href="#g-std">المكتبة</a><a href="#g-ar">العربية</a><a href="#g-test">الاختبارات</a><a href="#g-verify">تتحقق بنفسها</a></nav>
+  <nav class="toc" aria-label="مواضيع الدليل"><a href="#g-values">القيم</a><a href="#g-expr">التعابير</a><a href="#g-text">النصوص</a><a href="#g-fn">الدوال</a><a href="#g-match">الأنماط</a><a href="#g-types">الهياكل</a><a href="#g-errors">الأخطاء</a><a href="#g-annot">الأنواع</a><a href="#g-async">التزامن</a><a href="#g-gen">المولّدات</a><a href="#g-std">المكتبة</a><a href="#g-ar">العربية</a><a href="#g-test">الاختبارات</a><a href="#g-verify">تتحقق بنفسها</a><a href="#g-trace">التتبّع</a></nav>
 
   <article class="topic" id="g-values">
     <div><h3>القيم ثابتة إلا إذا طلبت غير ذلك</h3>
@@ -418,6 +448,24 @@ test "slug joins words" {
 print("اضغط «الاختبارات» لتشغيل الكتلة أعلاه")</code></pre></div>
   </article>
 
+  <article class="topic" id="g-trace">
+    <div><h3>ارجع في الزمن خطوة خطوة</h3>
+      <p>زر «تتبّع» يشغّل البرنامج ويسجّل كل سطر نفّذه مع قيم المتغيرات قبله. اسحب الشريط للخلف والأمام، وستُظلَّل في المحرر السطر الذي وصلت إليه.</p>
+      <p>اضغط أي متغير لتعرف السطر الذي أعطاه قيمته الحالية، ثم «اذهب إليها» لتقفز إلى تلك اللحظة. والمخرجات تظهر كما كانت حتى تلك الخطوة.</p></div>
+    <div class="box"><div class="boxbar"><span>fif</span><button class="try" type="button" data-mode="trace">تتبّع</button></div><pre class="ex"><code>fn fact(n) {
+  var acc = 1
+  for k in 2..=n {
+    acc *= k
+  }
+  acc
+}
+var total = 0
+for i in 1..=4 {
+  total += fact(i)
+}
+print("المجموع", total)</code></pre></div>
+  </article>
+
   <article class="topic" id="g-verify">
     <div><h3>اختبارات تتحقق بنفسها</h3>
       <ul><li><code>test "…" for xs: List[Int] { … }</code> تولّد fif مئة مدخل من الأنواع، وتختصر أي مدخل يفشل إلى أبسط صورة، مثل <code>xs = [0, 0]</code>.</li>
@@ -576,7 +624,7 @@ function insert(text) {
   if (!document.execCommand('insertText', false, text)) { code.setRangeText(text, code.selectionStart, code.selectionEnd, 'end'); render(); save(); }
 }
 let trapTab = true;
-code.addEventListener('input', () => { clearError(); render(); save(); });
+code.addEventListener('input', () => { clearError(); render(); save(); if (tr) { tr = null; stepBand(0); $('tpos').textContent = 'تغيّر الكود. اضغط «تتبّع» لتسجيله من جديد.'; $('tvars').textContent = ''; $('twhy').hidden = true; $('tout').textContent = ''; } });
 code.addEventListener('scroll', sync);
 code.addEventListener('blur', () => { trapTab = true; });
 code.addEventListener('keydown', (e) => {
@@ -617,15 +665,15 @@ function write(text, cls) {
 }
 const setStatus = (text, kind) => { statusEl.textContent = text; statusEl.dataset.k = kind; };
 function showTab(which) {
-  const bcOn = which === 'bc';
-  $('tab-out').setAttribute('aria-selected', String(!bcOn));
-  $('tab-bc').setAttribute('aria-selected', String(bcOn));
-  out.hidden = bcOn;
-  bc.hidden = !bcOn;
-  if (bcOn) {
+  for (const [id, on] of [['tab-out', which === 'out'], ['tab-bc', which === 'bc'], ['tab-trace', which === 'trace']]) $(id).setAttribute('aria-selected', String(on));
+  out.hidden = which !== 'out';
+  bc.hidden = which !== 'bc';
+  $('tracepanel').hidden = which !== 'trace';
+  if (which === 'bc') {
     try { bc.textContent = fif.disassembleSource(code.value, 'main.fif'); }
     catch (e) { bc.textContent = e && e.kind ? fif.formatCompileError(e, code.value) : String(e); }
   }
+  if (which !== 'trace') stepBand(0);
 }
 function errorLine(r) {
   if (r.compileError && r.error && r.error.line) return r.error.line;
@@ -635,7 +683,7 @@ function errorLine(r) {
 
 // ── running ──
 let vm = null;
-function setRunning(on) { $('run').disabled = on; $('tests').disabled = on; $('stop').disabled = !on; }
+function setRunning(on) { $('run').disabled = on; $('tests').disabled = on; $('trace').disabled = on; $('stop').disabled = !on; }
 async function runCode(mode) {
   if (vm) return;
   out.textContent = '';
@@ -696,6 +744,91 @@ $('tests').addEventListener('click', () => runCode('test'));
 $('stop').addEventListener('click', () => { if (vm) vm.stopped = true; });
 $('tab-out').addEventListener('click', () => showTab('out'));
 $('tab-bc').addEventListener('click', () => showTab('bc'));
+$('tab-trace').addEventListener('click', () => { showTab('trace'); if (tr) setStep(+scrub.value); });
+
+// ── time travel ──
+let tr = null;
+const scrub = $('scrub'), stepband = $('stepband');
+function stepBand(line) {
+  if (!line) { stepband.hidden = true; return; }
+  const lh = lineHeight();
+  stepband.style.top = `${12 + (line - 1) * lh}px`;
+  stepband.hidden = false;
+  sync();
+  const y = 12 + (line - 1) * lh;
+  if (y < code.scrollTop || y + lh > code.scrollTop + code.clientHeight) { code.scrollTop = Math.max(0, y - code.clientHeight / 3); sync(); }
+}
+function setStep(k) {
+  if (!tr || !tr.steps.length) return;
+  k = Math.max(0, Math.min(tr.steps.length - 1, k));
+  const s = tr.steps[k], prev = tr.steps[k - 1];
+  scrub.value = String(k);
+  $('tprev').disabled = k === 0;
+  $('tnext').disabled = k === tr.steps.length - 1;
+  const where = s.end ? 'بعد انتهاء البرنامج' : `السطر ${s.line}${s.fn && s.fn !== '<main>' ? ` · داخل ${s.fn}` : ''}`;
+  $('tpos').textContent = `الخطوة ${k + 1} من ${tr.steps.length} · ${where}${tr.truncated ? ` (سُجّلت أول ${tr.steps.length - 1} خطوة)` : ''}`;
+  const before = prev && (prev.frame === s.frame || s.end) ? new Map(prev.vars.map((v) => [v[0], v[1]])) : null;
+  const wordOf = { local: '', captured: 'من الخارج', program: 'عام' };
+  $('tvars').innerHTML = s.vars.length
+    ? s.vars.map(([n, v, w]) => `<li><button type="button" data-name="${esc(n)}"${before && before.get(n) !== v ? ' class="chg"' : ''}><span class="n">${esc(n)}</span> = <span class="v">${esc(v)}</span><span class="w">${wordOf[w] || ''}</span></button></li>`).join('')
+    : '<li class="tpos">لا متغيرات بعد</li>';
+  $('twhy').hidden = true;
+  $('tout').textContent = tr.output.filter((o) => o.at <= k).map((o) => o.text).join('');
+  stepBand(s.end ? 0 : s.line);
+}
+scrub.addEventListener('input', () => setStep(+scrub.value));
+$('tprev').addEventListener('click', () => setStep(+scrub.value - 1));
+$('tnext').addEventListener('click', () => setStep(+scrub.value + 1));
+$('tvars').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-name]');
+  if (!b || !tr) return;
+  const name = b.dataset.name, k = +scrub.value, why = fif.lastChange(tr, k, name), box = $('twhy');
+  box.hidden = false;
+  if (!why) { box.textContent = `«${name}» لم تتغير قبل هذه الخطوة.`; return; }
+  box.textContent = `«${name}» صارت ${why.to} في السطر ${why.line}، الخطوة ${why.step + 1}، وكانت ${why.from === null ? 'غير موجودة' : why.from}. `;
+  const go = document.createElement('button');
+  go.type = 'button';
+  go.textContent = 'اذهب إليها';
+  go.addEventListener('click', () => setStep(why.step));
+  box.append(go);
+});
+async function traceCode() {
+  if (vm) return;
+  out.textContent = '';
+  outLen = 0;
+  pending = [];
+  clearError();
+  const src = code.value, lines = $('stdin').value ? $('stdin').value.split('\n') : [];
+  let li = 0;
+  const thisVM = fif.createVM({
+    stdout: (s) => write(s),
+    stderr: (s) => write(s, 'e'),
+    stdin: () => (li < lines.length ? lines[li++] : null),
+  });
+  thisVM.deadline = performance.now() + 30000;
+  vm = thisVM;
+  setRunning(true);
+  setStatus('يسجّل…', 'run');
+  try {
+    const r = await fif.trace(src, { vm: thisVM, file: 'main.fif', limit: 5000 });
+    flush();
+    if (r.compileError) { write(r.errorText + '\n', 'e'); markError(errorLine(r)); setStatus('خطأ', 'err'); showTab('out'); return; }
+    tr = r;
+    if (!r.ok && !thisVM.stopped && r.exitCode === undefined) { write((outLen ? '\n' : '') + r.errorText + '\n', 'e'); markError(errorLine(r)); }
+    setStatus(thisVM.stopped ? 'توقّف' : `${r.steps.length} خطوة`, r.ok ? 'ok' : thisVM.stopped ? 'stop' : 'err');
+    scrub.max = String(Math.max(0, r.steps.length - 1));
+    showTab('trace');
+    setStep(r.steps.length - 1);
+  } catch (e) {
+    write(`خطأ داخلي: ${e && e.message}\n`, 'e');
+    setStatus('خطأ', 'err');
+  } finally {
+    flush();
+    if (vm === thisVM) vm = null;
+    setRunning(false);
+  }
+}
+$('trace').addEventListener('click', traceCode);
 $('copy').addEventListener('click', () => {
   const b = $('copy'), label = b.textContent;
   const done = (t) => { b.textContent = t; setTimeout(() => { b.textContent = label; }, 1400); };
@@ -708,10 +841,11 @@ sel.addEventListener('change', () => { const ex = EXAMPLES.find((e) => e.file ==
 for (const pre of document.querySelectorAll('pre.ex')) {
   const src = pre.textContent;
   pre.firstElementChild.innerHTML = highlight(src);
-  pre.parentElement.querySelector('.try').addEventListener('click', () => {
+  const btn = pre.parentElement.querySelector('.try');
+  btn.addEventListener('click', () => {
     setCode(src);
     $('play').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    runCode('run');
+    if (btn.dataset.mode === 'trace') traceCode(); else runCode('run');
   });
 }
 for (const c of document.querySelectorAll('.lg code')) c.innerHTML = highlight(c.textContent);

@@ -108,6 +108,7 @@ class VM {
     this.stopped = false;
     this.sliceBudget = 4000;
     this.explore = null; // a seeded generator while a test explores schedules
+    this.tracer = null; // records each line step while time travel is on
     this.vclock = 0; // virtual milliseconds while exploring, so sleep() does not wait
     this.exploreSlices = 0;
     this.deadline = 0;
@@ -746,7 +747,7 @@ class VM {
     const stack = fiber.stack, frames = fiber.frames;
     let frame = null, closure = null, code = null, consts = null, globals = null, base = 0, ip = 0, sp = fiber.sp;
     let budget = nested ? 1 << 20 : this.sliceBudget;
-    const explore = !nested && this.explore !== null;
+    const explore = !nested && this.explore !== null, tracer = this.tracer, hooked = explore || tracer !== null;
     for (;;) {
       try {
         if (fiber.startArgc >= 0) {
@@ -765,8 +766,11 @@ class VM {
         closure = frame.closure; code = closure.proto.code; consts = closure.proto.consts;
         globals = closure.proto.module.globals; base = frame.base; ip = frame.ip; sp = fiber.sp;
         for (;;) {
-          // an explored schedule may switch tasks between any two instructions
-          if (explore && --budget < 0) { frame.ip = ip; fiber.sp = sp; return ST_BUDGET; }
+          if (hooked) {
+            // an explored schedule may switch tasks between any two instructions
+            if (explore && --budget < 0) { frame.ip = ip; fiber.sp = sp; return ST_BUDGET; }
+            if (tracer !== null) tracer.step(fiber, frame, ip);
+          }
           switch (code[ip++]) {
             case OP.CONST: stack[sp++] = consts[code[ip++]]; break;
             case OP.NIL: stack[sp++] = null; break;

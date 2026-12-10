@@ -66,6 +66,20 @@ test('playground: run, examples, stop, errors, bytecode, tests and phone layout'
     assert.match(report, /\(300 schedules\)/);
     assert.match(report, /xs = \[0, 0\]/);
 
+    // time travel: record the run, move along it, and ask where a value came from
+    await page.fill('#code', 'var total = 0\nfor i in 1..=3 {\n  total += i\n}\nprint(total)');
+    await page.click('#trace');
+    await page.locator('#tracepanel').waitFor({ state: 'visible', timeout: 5000 });
+    await page.locator('#tvars').getByText('total = 6').waitFor({ timeout: 5000 });
+    assert.match(await page.locator('#tout').textContent(), /6/);
+    await page.click('#tvars [data-name="total"]');
+    await page.locator('#twhy').getByText('السطر 3').waitFor({ timeout: 3000 });
+    await page.evaluate(() => { const s = document.getElementById('scrub'); s.value = '0'; s.dispatchEvent(new Event('input')); });
+    assert.equal(await page.locator('#stepband').isVisible(), true);
+    assert.equal((await page.locator('#tvars').textContent()).includes('total = 6'), false);
+    await page.click('#tnext');
+    await page.locator('#tpos').getByText('الخطوة 2 من').waitFor({ timeout: 3000 });
+
     // exit() with a code ends the run and says so
     await page.fill('#code', 'print("a")\nexit(3)\nprint("b")');
     await page.click('#run');

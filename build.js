@@ -6,7 +6,7 @@ const path = require('path');
 const { OP } = require('./src/opcodes');
 
 const ROOT = __dirname;
-const ORDER = ['values', 'opcodes', 'lexer', 'parser', 'compiler', 'vm', 'stdlib', 'prelude', 'disasm', 'index'];
+const ORDER = ['values', 'opcodes', 'lexer', 'parser', 'compiler', 'vm', 'trace', 'stdlib', 'prelude', 'disasm', 'index'];
 
 function bundle() {
   let out = `/*! fif ${require('./src/index').VERSION} — https://fif-lang (bundled) */\n(function (root) {\n'use strict';\nconst __mods = {}, __cache = {};\n`;

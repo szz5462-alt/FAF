@@ -7,6 +7,7 @@ const { Compiler } = require('./compiler');
 const stdlib = require('./stdlib');
 const PRELUDE = require('./prelude');
 const { disassemble } = require('./disasm');
+const { Tracer, lastChange } = require('./trace');
 
 const VERSION = '1.2.0';
 
@@ -68,6 +69,30 @@ async function run(source, options = {}) {
   return r;
 }
 
+// Time travel: run the program and record each line it runs, with the values just before (see trace.js)
+async function trace(source, options = {}) {
+  const vm = options.vm || createVM(options);
+  const file = options.file || '<main>';
+  const mod = new V.Module(file);
+  let proto;
+  try {
+    proto = compileWith(vm, source, file, mod, options);
+  } catch (e) {
+    if (e instanceof V.FifError) return { ok: false, compileError: true, error: e, errorText: formatCompileError(e, source), steps: [], output: [], truncated: false, vm };
+    throw e;
+  }
+  const tracer = new Tracer(vm, mod, file, options.limit || 5000);
+  tracer.attach();
+  let r;
+  try {
+    r = await vm.runMain(proto);
+  } finally {
+    tracer.detach();
+  }
+  if (r.ok || r.exitCode !== undefined) tracer.finish();
+  return { ...r, steps: tracer.steps, output: tracer.output, truncated: tracer.truncated, vm };
+}
+
 async function runTests(source, options = {}) {
   const vm = options.vm || createVM(options);
   const r = await run(source, Object.assign({}, options, { vm }));
@@ -82,6 +107,6 @@ function disassembleSource(source, file = '<main>') {
 }
 
 module.exports = {
-  VERSION, createVM, compile, run, runTests, formatCompileError, disassemble, disassembleSource,
+  VERSION, createVM, compile, run, runTests, trace, lastChange, formatCompileError, disassemble, disassembleSource,
   defineModule: stdlib.defineModule, Parser, Compiler, VM, values: V,
 };

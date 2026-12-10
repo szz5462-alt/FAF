@@ -81,7 +81,7 @@ class Compiler {
     const fs = this.fs;
     fs.scopeDepth--;
     let n = 0, lowest = -1;
-    while (fs.locals.length && fs.locals[fs.locals.length - 1].depth > fs.scopeDepth) { lowest = fs.locals.pop().slot; n++; }
+    while (fs.locals.length && fs.locals[fs.locals.length - 1].depth > fs.scopeDepth) { const l = fs.locals.pop(); if (l.dbg) l.dbg.to = fs.proto.code.length; lowest = l.slot; n++; }
     if (n) {
       const expected = lowest + n + (keepTop ? 1 : 0);
       if (fs.sp !== expected) this.fail(`internal compiler error: stack is ${fs.sp}, expected ${expected}`);
@@ -92,12 +92,14 @@ class Compiler {
   dropScopeLocals() {
     const fs = this.fs;
     fs.scopeDepth--;
-    while (fs.locals.length && fs.locals[fs.locals.length - 1].depth > fs.scopeDepth) fs.locals.pop();
+    while (fs.locals.length && fs.locals[fs.locals.length - 1].depth > fs.scopeDepth) { const l = fs.locals.pop(); if (l.dbg) l.dbg.to = fs.proto.code.length; }
   }
   addLocal(name, opts = {}) {
     const fs = this.fs;
     const slot = fs.sp - 1;
-    fs.locals.push({ name, slot, depth: fs.scopeDepth, mutable: !!opts.mutable, captured: false, type: opts.type || null });
+    const dbg = { name, slot, from: fs.proto.code.length, to: Infinity }; // where the local is in scope, for time travel
+    (fs.proto.debugLocals || (fs.proto.debugLocals = [])).push(dbg);
+    fs.locals.push({ name, slot, depth: fs.scopeDepth, mutable: !!opts.mutable, captured: false, type: opts.type || null, dbg });
     return slot;
   }
   findLocal(fs, name) {
@@ -118,6 +120,7 @@ class Compiler {
       if (u.isLocal === isLocal && u.index === index) return i;
     }
     fs.upvalues.push({ isLocal, index, info });
+    (fs.proto.upvalNames || (fs.proto.upvalNames = []))[fs.upvalues.length - 1] = info && info.name;
     return fs.upvalues.length - 1;
   }
   resolve(name, node) {
@@ -350,12 +353,20 @@ class Compiler {
     return this.emit(OP.CONST, this.constant(this.typeSpec(t)));
   }
 
+  // a parameter (or self) is in scope for the whole function, for time travel
+  paramDebug(fs, name, slot) {
+    const dbg = { name, slot, from: 0, to: Infinity };
+    (fs.proto.debugLocals || (fs.proto.debugLocals = [])).push(dbg);
+    return dbg;
+  }
+
   hoist(stmts) {
     if (this.isTopLevel()) return;
     for (const s of stmts) {
       if (s.k !== 'FnDecl') continue;
       this.emit(OP.NIL);
       s._slot = this.addLocal(s.name, {});
+      this.fs.locals[this.fs.locals.length - 1].dbg.hidden = true;
       s._fs = this.fs;
       s._depth = this.fs.scopeDepth;
     }
@@ -398,7 +409,7 @@ class Compiler {
       if (top) this.emit(OP.DEF_GLOBAL, this.module.declare(b.name, mutable));
       else this.addLocal(b.name, { mutable });
     }
-    if (top) { this.fs.locals.pop(); this.emit(OP.POP); }
+    if (top) { const l = this.fs.locals.pop(); if (l.dbg) l.dbg.to = this.fs.proto.code.length; this.emit(OP.POP); }
   }
 
   compileFnDecl(s) {
@@ -456,7 +467,7 @@ class Compiler {
     if (kind === 'method' && params.length && params[0].name === 'self' && !params[0].rest) {
       proto.hasSelf = true;
       first = 1;
-      fs.locals.push({ name: 'self', slot: 0, depth: 0, mutable: false, captured: false, type: null });
+      fs.locals.push({ name: 'self', slot: 0, depth: 0, mutable: false, captured: false, type: null, dbg: this.paramDebug(fs, 'self', 0) });
     } else fs.locals.push({ name: '', slot: 0, depth: 0, mutable: false, captured: false, type: null });
     const seen = new Set();
     let slot = 1;
@@ -473,7 +484,9 @@ class Compiler {
         proto.paramHasDefault.push(!!prm.def);
         proto.nparams++;
       }
-      fs.locals.push({ name: prm.name || `$p${i}`, slot: slot++, depth: 0, mutable: false, captured: false, type: null });
+      const pname = prm.name || `$p${i}`;
+      fs.locals.push({ name: pname, slot, depth: 0, mutable: false, captured: false, type: null, dbg: this.paramDebug(fs, pname, slot) });
+      slot++;
     }
     fs.sp = slot;
     // default values (evaluated on every call)
@@ -856,6 +869,7 @@ class Compiler {
     const start = this.here();
     const loop = this.pushLoop('loop', start);
     this.compileBlockVoid(n.body);
+    this.line = n.line;
     this.emit(OP.LOOP, start);
     this.fs.loops.pop();
     for (const b of loop.breaks) this.patch(b);
@@ -869,6 +883,7 @@ class Compiler {
     const exit = this.emit(OP.JUMP_IF_FALSE, 0);
     const loop = this.pushLoop('while', start);
     this.compileBlockVoid(n.body);
+    this.line = n.line;
     this.emit(OP.LOOP, start);
     this.fs.loops.pop();
     this.patch(exit);
@@ -896,6 +911,7 @@ class Compiler {
     this.fs.loops.push(loop);
     this.compileBlockVoid(n.body);
     this.fs.loops.pop();
+    this.line = n.line;
     this.endScope(false);
     this.endScope(false);
     this.emit(OP.LOOP, start);
@@ -919,6 +935,7 @@ class Compiler {
     this.beginScope();
     this.bindLoopVar(n.pattern);
     this.compileBlockVoid(n.body);
+    this.line = n.line;
     this.endScope(false);
     this.emit(OP.LOOP, start);
     this.fs.loops.pop();
