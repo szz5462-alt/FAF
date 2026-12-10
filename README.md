@@ -18,8 +18,8 @@ fif app.fif
 أو من المصدر مباشرة:
 
 ```bash
-git clone https://github.com/szz5462-alt/fif.git
-cd fif
+git clone https://github.com/szz5462-alt/FAF.git
+cd FAF
 node bin/fif.js examples/01_hello.fif
 ```
 

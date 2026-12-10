@@ -13,13 +13,13 @@
     "repl",
     "playground"
   ],
-  "homepage": "https://github.com/szz5462-alt/fif#readme",
+  "homepage": "https://github.com/szz5462-alt/FAF#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/szz5462-alt/fif.git"
+    "url": "git+https://github.com/szz5462-alt/FAF.git"
   },
   "bugs": {
-    "url": "https://github.com/szz5462-alt/fif/issues"
+    "url": "https://github.com/szz5462-alt/FAF/issues"
   },
   "license": "MIT",
   "main": "src/index.js",

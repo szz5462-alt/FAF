@@ -1,6 +1,6 @@
 # fif for VS Code
 
-Support for the [fif programming language](https://github.com/szz5462-alt/fif) in VS Code.
+Support for the [fif programming language](https://github.com/szz5462-alt/FAF) in VS Code.
 
 - **Colours** for fif code, Arabic keywords included (`ليكن`، `دالة`، `لكل`…), strings with `{…}` interpolation, comments and numbers.
 - **Errors as you type**: syntax errors and unknown names are underlined, with a suggestion when a name looks misspelt.
