@@ -1,0 +1,11 @@
+{
+  "function": { "prefix": "fn", "body": ["fn ${1:name}(${2:x}) {", "  $0", "}"], "description": "a function" },
+  "short function": { "prefix": "fne", "body": ["fn ${1:name}(${2:x}) = ${0:x}"], "description": "a one-line function" },
+  "struct": { "prefix": "struct", "body": ["struct ${1:Name} {", "  ${2:field}: ${3:Int}", "}"], "description": "a struct" },
+  "enum": { "prefix": "enum", "body": ["enum ${1:Name} {", "  ${2:First}", "  ${3:Second}(${4:value})", "}"], "description": "an enum" },
+  "for": { "prefix": "for", "body": ["for ${1:x} in ${2:items} {", "  $0", "}"], "description": "a loop" },
+  "match": { "prefix": "match", "body": ["match ${1:value} {", "  ${2:pattern} => ${3:result}", "  _ => ${0:other}", "}"], "description": "match on a value" },
+  "test": { "prefix": "test", "body": ["test \"${1:what it checks}\" {", "  assert ${0:true}", "}"], "description": "a test" },
+  "property test": { "prefix": "testfor", "body": ["test \"${1:what is always true}\" for ${2:xs}: ${3:List[Int]} {", "  assert ${0:true}", "}"], "description": "a test on 100 generated inputs" },
+  "schedule test": { "prefix": "testschedules", "body": ["test \"${1:tasks stay correct}\" schedules ${2:300} {", "  $0", "}"], "description": "a test run under many task orderings" }
+}

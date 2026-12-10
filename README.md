@@ -29,6 +29,10 @@ node bin/fif.js examples/01_hello.fif
 <script src="https://cdn.jsdelivr.net/npm/fif-lang/dist/fif.js"></script>
 ```
 
+## إضافة VS Code
+
+في `dist/fif-vscode-1.3.0.vsix` إضافة تلوّن كود fif (والكلمات العربية أيضاً)، وتُظهر الأخطاء أثناء الكتابة، وتشغّل الملف واختباراته وتوقفه، مع مقتطفات جاهزة. ثبّتها من VS Code: **Extensions ← … ← Install from VSIX…**، ثم افتح أي ملف `.fif` واضغط ▶ أو Ctrl+F5. مصدرها في `editors/vscode`، ويبنيها `node build.js`.
+
 ## التشغيل السريع
 
 ```bash

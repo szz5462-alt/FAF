@@ -1,2 +1,4 @@
 node_modules/
 .superpowers/
+editors/vscode/fif.js
+editors/vscode/LICENSE.txt

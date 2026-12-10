@@ -1,0 +1,60 @@
+{
+  "name": "fif",
+  "displayName": "fif",
+  "description": "The fif programming language: colours (Arabic keywords too), errors as you type, Run, Test and Stop.",
+  "version": "1.3.0",
+  "publisher": "fif-lang",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/szz5462-alt/fif.git"
+  },
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": ["Programming Languages", "Snippets"],
+  "keywords": ["fif", "arabic", "programming language", "عربي"],
+  "main": "./extension.js",
+  "activationEvents": ["onLanguage:fif"],
+  "contributes": {
+    "languages": [
+      {
+        "id": "fif",
+        "aliases": ["fif"],
+        "extensions": [".fif"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "fif",
+        "scopeName": "source.fif",
+        "path": "./syntaxes/fif.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "fif",
+        "path": "./snippets/fif.json"
+      }
+    ],
+    "commands": [
+      { "command": "fif.run", "title": "Run this file", "category": "fif", "icon": "$(play)" },
+      { "command": "fif.test", "title": "Run the tests in this file", "category": "fif", "icon": "$(beaker)" },
+      { "command": "fif.stop", "title": "Stop the running program", "category": "fif", "icon": "$(debug-stop)" }
+    ],
+    "menus": {
+      "editor/title/run": [
+        { "command": "fif.run", "when": "editorLangId == fif", "group": "navigation@1" },
+        { "command": "fif.test", "when": "editorLangId == fif", "group": "navigation@2" }
+      ],
+      "commandPalette": [
+        { "command": "fif.run", "when": "editorLangId == fif" },
+        { "command": "fif.test", "when": "editorLangId == fif" }
+      ]
+    },
+    "keybindings": [
+      { "command": "fif.run", "key": "ctrl+f5", "mac": "cmd+f5", "when": "editorLangId == fif" }
+    ]
+  }
+}

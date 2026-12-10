@@ -1,4 +1,4 @@
-/*! fif 1.2.0 — https://fif-lang (bundled) */
+/*! fif 1.3.0 — https://fif-lang (bundled) */
 (function (root) {
 'use strict';
 const __mods = {}, __cache = {};
@@ -6394,7 +6394,7 @@ const PRELUDE = require('./prelude');
 const { disassemble } = require('./disasm');
 const { Tracer, lastChange } = require('./trace');
 
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 
 function compileWith(vm, source, file, module, opts = {}) {
   const ast = new Parser(source, file).parseProgram();

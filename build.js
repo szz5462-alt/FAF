@@ -41,6 +41,18 @@ function main() {
     fs.writeFileSync(path.join(ROOT, 'dist', 'playground.html'), html);
     console.log(`dist/playground.html  ${(html.length / 1024).toFixed(0)} KB`);
   }
+  // the VS Code extension carries its own copy of the language, the license, and the project's version
+  const ext = path.join(ROOT, 'editors', 'vscode');
+  if (fs.existsSync(path.join(ext, 'package.json'))) {
+    const version = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
+    const manifestFile = path.join(ext, 'package.json'), manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+    if (manifest.version !== version) { manifest.version = version; fs.writeFileSync(manifestFile, JSON.stringify(manifest, null, 2) + '\n'); }
+    fs.writeFileSync(path.join(ext, 'fif.js'), js);
+    fs.copyFileSync(path.join(ROOT, 'LICENSE'), path.join(ext, 'LICENSE.txt'));
+    for (const f of fs.readdirSync(path.join(ROOT, 'dist'))) if (/^fif-vscode-.*\.vsix$/.test(f)) fs.rmSync(path.join(ROOT, 'dist', f));
+    const out = require('./editors/vscode/vsix').buildVsix(ext, path.join(ROOT, 'dist', `fif-vscode-${version}.vsix`));
+    console.log(`${path.relative(ROOT, out)}  ${(fs.statSync(out).size / 1024).toFixed(0)} KB`);
+  }
 }
 
 if (require.main === module) main();

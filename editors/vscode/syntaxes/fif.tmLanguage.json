@@ -1,0 +1,203 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "fif",
+  "scopeName": "source.fif",
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#numbers"
+    },
+    {
+      "include": "#keywords"
+    },
+    {
+      "include": "#decorators"
+    },
+    {
+      "include": "#types"
+    },
+    {
+      "include": "#calls"
+    },
+    {
+      "include": "#operators"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.fif",
+          "match": "//.*$"
+        },
+        {
+          "name": "comment.line.number-sign.fif",
+          "match": "#.*$"
+        },
+        {
+          "include": "#blockcomment"
+        }
+      ]
+    },
+    "blockcomment": {
+      "name": "comment.block.fif",
+      "begin": "/\\*",
+      "end": "\\*/",
+      "patterns": [
+        {
+          "include": "#blockcomment"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.triple.fif",
+          "begin": "\"\"\"",
+          "end": "\"\"\"",
+          "patterns": [
+            {
+              "include": "#escape"
+            },
+            {
+              "include": "#braces"
+            },
+            {
+              "include": "#interpolation"
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.double.fif",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            {
+              "include": "#escape"
+            },
+            {
+              "include": "#braces"
+            },
+            {
+              "include": "#interpolation"
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.triple.raw.fif",
+          "begin": "'''",
+          "end": "'''",
+          "patterns": [
+            {
+              "include": "#escape"
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.single.fif",
+          "begin": "'",
+          "end": "'",
+          "patterns": [
+            {
+              "include": "#escape"
+            }
+          ]
+        }
+      ]
+    },
+    "escape": {
+      "name": "constant.character.escape.fif",
+      "match": "\\\\(u\\{[0-9a-fA-F]+\\}|.)"
+    },
+    "braces": {
+      "name": "constant.character.escape.fif",
+      "match": "\\{\\{|\\}\\}"
+    },
+    "interpolation": {
+      "name": "meta.interpolation.fif",
+      "begin": "\\{",
+      "end": "\\}",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.section.interpolation.begin.fif"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.interpolation.end.fif"
+        }
+      },
+      "contentName": "source.fif.embedded",
+      "patterns": [
+        {
+          "include": "$self"
+        }
+      ]
+    },
+    "numbers": {
+      "name": "constant.numeric.fif",
+      "match": "\\b(0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|\\d[\\d_]*(\\.\\d[\\d_]*)?([eE][+-]?\\d+)?)\\b"
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.fif",
+          "match": "\\b(if|else|while|for|in|loop|break|continue|match|return|try|catch|throw|defer|spawn|await|yield|import|as|test|assert|do|runs|schedules|seed)\\b"
+        },
+        {
+          "name": "storage.type.fif",
+          "match": "\\b(let|var|fn|struct|enum|trait|impl)\\b"
+        },
+        {
+          "name": "keyword.operator.word.fif",
+          "match": "\\b(and|or|not|is)\\b"
+        },
+        {
+          "name": "constant.language.fif",
+          "match": "\\b(true|false|nil|self)\\b"
+        },
+        {
+          "name": "keyword.control.arabic.fif",
+          "match": "(?<![\\p{L}\\p{N}_])(ترتيبات|استورد|اختبار|طالما|استمر|التقط|انطلق|انتظر|وإلا|والا|اكسر|طابق|أرجع|ارجع|حاول|أنتج|انتج|باسم|تأكد|تاكد|افعل|مرات|بذرة|إذا|اذا|لكل|كرر|ارم|أجل|اجل|لـ|في)(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "storage.type.arabic.fif",
+          "match": "(?<![\\p{L}\\p{N}_])(متغير|تعداد|ليكن|دالة|هيكل|سمة|نفذ)(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "keyword.operator.word.arabic.fif",
+          "match": "(?<![\\p{L}\\p{N}_])(ليس|أو|او|هو|و)(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "constant.language.arabic.fif",
+          "match": "(?<![\\p{L}\\p{N}_])(خطأ|خطا|عدم|صح)(?![\\p{L}\\p{N}_])"
+        }
+      ]
+    },
+    "decorators": {
+      "name": "entity.name.function.decorator.fif",
+      "match": "@[\\p{L}_][\\p{L}\\p{N}_]*"
+    },
+    "types": {
+      "name": "entity.name.type.fif",
+      "match": "\\b[A-Z][A-Za-z0-9_]*\\b"
+    },
+    "calls": {
+      "match": "([\\p{L}_][\\p{L}\\p{N}_]*)(?=\\s*\\()",
+      "captures": {
+        "1": {
+          "name": "entity.name.function.fif"
+        }
+      }
+    },
+    "operators": {
+      "name": "keyword.operator.fif",
+      "match": "\\|>|=>|->|\\?\\?|\\?\\.|\\.\\.\\.|\\.\\.=|\\.\\.|==|!=|<=|>=|~/|\\*\\*|[-+*/%<>=!&|^~?]"
+    }
+  }
+}
