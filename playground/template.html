@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ساحة تجريب fif</title>
+<meta name="claude:search" content="A browser playground for fif, a new programming language: write code in a highlighted editor, run it, read the output, the compiled bytecode and test results, and load ready examples. A metro-map diagram shows the ideas fif borrows from Python, Rust, Go, Kotlin, Swift, TypeScript and Elixir, followed by a complete language guide in Arabic. Similar to an online code playground or REPL.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=IBM+Plex+Sans+Arabic:wght@400;600&family=JetBrains+Mono&family=Noto+Kufi+Arabic:wght@700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday tool for people who write code: plain, confident, Arabic first
+   IDEA a metro network: every language is a line, fif is the interchange where they meet
+   PICTURE the live editor and console; below them, the network map of what fif borrows
+   COLOUR white ground, black ink, metro line colours (blue, red, green, amber, teal, violet, pink, sepia); night #0e1116
+   TYPE Figtree 800 + Figtree, Noto Kufi Arabic for Arabic titles, IBM Plex Sans Arabic for Arabic text, JetBrains Mono for code
+   LAYOUT laptop: slim title bar, editor and console side by side; phone: title, editor, console stacked */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#000,#f3f4f6);--soft:light-dark(#535a64,#a6adb8);--rule:light-dark(#dcdfe4,#2b313b);--panel:light-dark(#f4f5f7,#151a22);--blue:light-dark(#0a5cff,#5b93ff);--red:light-dark(#e6261f,#ff5a52);--green:light-dark(#00a05a,#2fd08a);--amber:#ffb400;--teal:light-dark(#0092b3,#38c6e3);--violet:light-dark(#7b3fbf,#b88ae8);--pink:light-dark(#e0457b,#ff7fa9);--sepia:light-dark(#8a5a24,#d9a464);--k:light-dark(#0a4fdc,#7aa7ff);--s:light-dark(#007a44,#45dc98);--n:light-dark(#a35500,#ffc94d);--t:light-dark(#c41d17,#ff7a72);--f:light-dark(#6a32b0,#cda4ff);--lh:24px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:12px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 Figtree,"IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Figtree,"Noto Kufi Arabic",system-ui,sans-serif;font-weight:800;line-height:1.25;margin:0;text-wrap:balance}
+code,pre,textarea{font-family:"JetBrains Mono","IBM Plex Sans Arabic",ui-monospace,monospace}
+a{color:inherit}button,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.band{padding:clamp(22px,3.4vw,44px) max(4vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 22px;padding:12px max(4vw,16px);border-bottom:2px solid var(--ink)}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none}
+.brand svg{width:50px;height:30px;flex:none}
+.word{font:800 32px/1 Figtree,sans-serif;letter-spacing:-.03em}
+.tag{margin:0;color:var(--soft);flex:1 1 260px}
+.nav{display:flex;gap:4px;overflow-x:auto}
+.nav a{padding:8px 12px;border-radius:999px;text-decoration:none;font-weight:600;white-space:nowrap}
+.nav a:hover{background:var(--panel)}
+</style>
+<header class="top">
+  <a class="brand" href="#play" aria-label="fif">
+    <svg viewBox="0 0 50 30" aria-hidden="true"><path d="M50 6H34L28 15M50 15H28M50 24H34L28 15" fill="none" stroke-width="4" stroke-linecap="round" style="stroke:var(--blue)"/><path d="M50 15H28" fill="none" stroke-width="4" style="stroke:var(--red)"/><path d="M50 24H34L28 15" fill="none" stroke-width="4" stroke-linecap="round" style="stroke:var(--green)"/><rect x="6" y="9" width="22" height="12" rx="6" style="fill:var(--bg);stroke:var(--ink)" stroke-width="3"/></svg>
+    <span class="word">fif</span>
+  </a>
+  <p class="tag">لغة برمجة واحدة تلتقي فيها أفضل أفكار اللغات</p>
+  <nav class="nav" aria-label="أقسام الصفحة"><a href="#play">الساحة</a><a href="#map">خريطة اللغات</a><a href="#guide">الدليل</a><a href="#cli">على حاسوبك</a></nav>
+</header>
+
+<main>
+<style>
+.play{padding-top:16px;padding-bottom:20px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.ex{display:flex;align-items:center;gap:8px;font-weight:600}
+#examples{height:44px;padding:0 10px;border:2px solid var(--ink);border-radius:10px;background:var(--bg);font-size:16px;max-width:min(300px,64vw)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-inline-start:auto}
+.acts button{height:44px;padding:0 16px;border:2px solid var(--ink);border-radius:999px;background:var(--bg);font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.acts button:hover:not(:disabled){background:var(--panel)}
+.acts button:disabled{opacity:.38;cursor:default}
+#run{background:var(--ink);color:var(--bg)}
+#run:hover:not(:disabled){background:var(--ink);opacity:.86}
+#run svg{width:13px;height:13px;fill:currentColor}
+.ide{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;height:clamp(420px,70vh,700px)}
+.editor{display:flex;direction:ltr;border:2px solid var(--ink);border-radius:14px;overflow:hidden;background:var(--bg)}
+.gutter{flex:none;width:46px;background:var(--panel);border-right:1px solid var(--rule);overflow:hidden}
+#gutter{padding:12px 10px 12px 0;font:13px/var(--lh) "JetBrains Mono",monospace;color:var(--soft);text-align:right;white-space:pre}
+.cw{position:relative;flex:1;overflow:hidden}
+.hl,#code{position:absolute;inset:0;margin:0;padding:12px 14px;font-size:15px;line-height:var(--lh);font-family:"JetBrains Mono","IBM Plex Sans Arabic",ui-monospace,monospace;white-space:pre;tab-size:2;border:0;text-align:left;letter-spacing:0}
+.hl{pointer-events:none;overflow:visible;color:var(--ink)}
+#code{resize:none;background:transparent;color:transparent;-webkit-text-fill-color:transparent;caret-color:var(--ink);overflow:auto;outline:none}
+#code::selection{background:color-mix(in srgb,var(--blue) 28%,transparent)}
+.errband{position:absolute;left:0;right:0;height:var(--lh);background:color-mix(in srgb,var(--red) 16%,transparent);box-shadow:inset 4px 0 var(--red);pointer-events:none}
+.k{color:var(--k)}.s{color:var(--s)}.s .i{color:var(--ink)}.n{color:var(--n)}.t{color:var(--t)}.f{color:var(--f)}.c{color:var(--soft)}
+.outp{display:flex;flex-direction:column;border:2px solid var(--ink);border-radius:14px;overflow:hidden;background:var(--panel)}
+.otabs{display:flex;align-items:center;gap:4px;padding:6px;border-bottom:1px solid var(--rule);background:var(--bg)}
+.otabs button{height:36px;padding:0 12px;border:0;border-radius:8px;background:none;color:var(--soft);font-weight:600;cursor:pointer}
+.otabs button[aria-selected=true]{background:var(--panel);color:var(--ink)}
+.status{margin-inline-start:auto;display:flex;align-items:center;gap:8px;color:var(--soft);font-size:14px;white-space:nowrap;padding-inline-end:6px}
+.status::before{content:"";width:14px;height:14px;border-radius:50%;border:4px solid var(--soft);background:var(--bg);flex:none}
+.status[data-k=run]::before{border-color:var(--amber);animation:pulse .9s ease-in-out infinite}
+.status[data-k=ok]::before{border-color:var(--green)}
+.status[data-k=err]::before{border-color:var(--red)}
+@keyframes pulse{50%{transform:scale(1.3)}}
+.console{flex:1;margin:0;padding:12px 14px;overflow:auto;font-size:13.5px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext;text-align:left}
+.console .e{color:var(--t)}.console .ok{color:var(--s)}.console .d{color:var(--soft)}.console .in{color:var(--k)}
+.console:empty::before{content:"اضغط «تشغيل» لترى المخرجات هنا";color:var(--soft);font-family:"IBM Plex Sans Arabic",sans-serif;unicode-bidi:isolate}
+.stdin{border-top:1px solid var(--rule);background:var(--bg)}
+.stdin summary{padding:8px 14px;cursor:pointer;font-size:14px;color:var(--soft)}
+#stdin{display:block;width:100%;border:0;border-top:1px solid var(--rule);padding:10px 14px;background:var(--panel);font-size:14px;resize:vertical;outline-offset:-3px}
+.hint{font-size:14px;color:var(--soft);margin:10px 0 0}
+@media(max-width:820px){.ide{grid-template-columns:minmax(0,1fr);height:auto}.editor{height:min(54svh,480px);min-height:280px}.outp{height:320px}.hl,#code{font-size:16px}.acts{margin-inline-start:0}.acts button{padding:0 13px}}
+</style>
+<section id="play" class="play band" aria-label="ساحة التجريب">
+  <div class="bar">
+    <label class="ex" for="examples">مثال <select id="examples"></select></label>
+    <div class="acts">
+      <button id="run" type="button"><svg viewBox="0 0 12 14" aria-hidden="true"><path d="M0 0l12 7-12 7z"/></svg>تشغيل</button>
+      <button id="stop" type="button" disabled>إيقاف</button>
+      <button id="tests" type="button">الاختبارات</button>
+      <button id="copy" type="button">نسخ</button>
+    </div>
+  </div>
+  <div class="ide">
+    <div class="editor">
+      <div class="gutter" aria-hidden="true"><div id="gutter">1</div></div>
+      <div class="cw">
+        <div id="errband" class="errband" hidden></div>
+        <pre id="hl" class="hl" aria-hidden="true"></pre>
+        <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="كود fif"></textarea>
+      </div>
+    </div>
+    <div class="outp">
+      <div class="otabs" role="tablist">
+        <button id="tab-out" type="button" role="tab" aria-selected="true">المخرجات</button>
+        <button id="tab-bc" type="button" role="tab" aria-selected="false">Bytecode</button>
+        <span id="status" class="status" data-k="idle" aria-live="polite">جاهز</span>
+      </div>
+      <pre id="console" class="console" dir="ltr" role="log"></pre>
+      <pre id="bytecode" class="console" dir="ltr" hidden></pre>
+      <details class="stdin"><summary>مدخلات البرنامج لدالة input()</summary><textarea id="stdin" dir="ltr" rows="3" placeholder="سطر لكل استدعاء input()"></textarea></details>
+    </div>
+  </div>
+  <p class="hint">يعمل البرنامج داخل متصفحك. اضغط Ctrl + Enter للتشغيل، ويُحفظ كودك في هذا المتصفح تلقائياً.</p>
+</section>
+
+<style>
+.map{border-top:2px solid var(--ink)}
+.map h2,.guide h2,.cli h2{font-size:clamp(28px,4vw,44px);max-width:22ch}
+.lead{max-width:64ch;color:var(--soft);margin:12px 0 18px}
+.mapscroll{overflow-x:auto;padding-bottom:6px}
+#metro{position:relative;min-width:780px;height:520px}
+#metro svg{position:absolute;inset:0;width:100%;height:100%;direction:ltr}
+.ln{fill:none;stroke-width:8;stroke-linecap:round}
+.st{stroke-width:4}
+.sl{font:13px "JetBrains Mono","IBM Plex Sans Arabic",monospace;paint-order:stroke;stroke-width:5px;stroke-linejoin:round}
+.lang{font:700 15px Figtree,"IBM Plex Sans Arabic",sans-serif}
+.swipe{display:none;font-size:14px;color:var(--soft);margin:0 0 6px}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:0 36px;margin-top:22px}
+.lg{display:grid;grid-template-columns:10px minmax(0,1fr);gap:2px 14px;padding:16px 0;border-top:1px solid var(--rule)}
+.lg i{grid-row:span 3;border-radius:5px;background:var(--c)}
+.lg h3{font-size:18px}
+.lg p{margin:0;color:var(--soft)}
+.lg code{display:block;direction:ltr;text-align:left;font-size:14px;margin-top:4px;overflow-wrap:anywhere}
+@media(max-width:820px){.swipe{display:block}}
+</style>
+<section id="map" class="band map">
+  <h2>كل لغة خطٌّ، وfif محطة الالتقاء</h2>
+  <p class="lead">fif لم تبدأ من فراغ. كل خط في الخريطة لغة أثبتت نجاحها، ومحطاته هي الأفكار التي أخذتها fif منها، ثم تلتقي كلها في محطة واحدة بتصميم متناسق.</p>
+  <p class="swipe">اسحب الخريطة أفقياً لترى بقيتها.</p>
+  <div class="mapscroll"><div id="metro" dir="ltr"><svg id="metro-svg" role="img" aria-label="خريطة تشبه خريطة المترو: خطوط Python وRust وGo وKotlin وSwift وTypeScript وElixir وZig والعربية تمر بمحطات الأفكار ثم تلتقي في محطة fif"></svg></div></div>
+  <div class="legend">
+    <div class="lg" style="--c:var(--blue)"><i></i><h3>Python</h3><p>القوائم المختصرة، والتقطيع، وأعداد صحيحة لا تفيض أبداً، والمُزخرِفات، والمولّدات.</p><code>[x * x for x in 1..10 if x % 2 == 0]</code></div>
+    <div class="lg" style="--c:var(--red)"><i></i><h3>Rust</h3><p>الثبات افتراضياً، و match، و enums تحمل بيانات، و Result مع ?، والسمات.</p><code>let user = load(id)?</code></div>
+    <div class="lg" style="--c:var(--green)"><i></i><h3>Go</h3><p>خيوط خفيفة بآلاف المهام، وقنوات للتواصل بينها، و defer، وكشف الجمود.</p><code>spawn worker(jobs, results)</code></div>
+    <div class="lg" style="--c:var(--amber)"><i></i><h3>Kotlin و Swift</h3><p>الوصول الآمن ?. والقيمة البديلة ??، والتنسيق داخل النص، والوسائط بالاسم، ودوال الامتداد.</p><code>user?.city ?? "غير معروف"</code></div>
+    <div class="lg" style="--c:var(--teal)"><i></i><h3>TypeScript</h3><p>أنواع اختيارية تكتبها حين تريد، لكن fif تفحصها فعلاً أثناء التشغيل.</p><code>fn add(a: Int, b: Int) -> Int</code></div>
+    <div class="lg" style="--c:var(--violet)"><i></i><h3>Elixir و F#</h3><p>الأنبوب الذي يمرر النتيجة من خطوة إلى أخرى فيُقرأ الكود من أعلى لأسفل.</p><code>xs |> filter(even) |> sum()</code></div>
+    <div class="lg" style="--c:var(--pink)"><i></i><h3>Zig و D و Nim</h3><p>اختبارات تسكن في الملف نفسه، واستدعاء أي دالة كأنها method.</p><code>test "math" { assert 1 + 1 == 2 }</code></div>
+    <div class="lg" style="--c:var(--sepia)"><i></i><h3>العربية</h3><p>كلمات مفتاحية عربية اختيارية وأسماء عربية للمتغيرات والدوال.</p><code>لكل س في 1..=3 { اطبع(س) }</code></div>
+  </div>
+</section>
+
+<style>
+.guide{border-top:2px solid var(--ink)}
+.toc{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin:14px 0 4px}
+.toc a{flex:none;padding:6px 12px;border:1px solid var(--rule);border-radius:999px;text-decoration:none;font-size:14px}
+.toc a:hover{border-color:var(--ink)}
+.topic{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:14px 40px;padding:26px 0;border-top:1px solid var(--rule);align-items:start}
+.topic h3{font-size:clamp(21px,2.4vw,26px);margin-bottom:8px}
+.topic p,.topic ul{margin:0 0 10px;max-width:62ch}
+.topic li{margin-bottom:4px}
+.topic code,.note code{font-size:.9em;background:var(--panel);padding:1px 5px;border-radius:5px;direction:ltr;unicode-bidi:isolate}
+.box{border:2px solid var(--ink);border-radius:12px;overflow:hidden;background:var(--panel)}
+.boxbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 6px 6px 12px;border-bottom:1px solid var(--rule);background:var(--bg);direction:ltr}
+.boxbar span{font:600 13px "JetBrains Mono",monospace;color:var(--soft)}
+.try{height:36px;padding:0 14px;border-radius:999px;border:2px solid var(--ink);background:var(--bg);font-weight:600;cursor:pointer;font-family:"IBM Plex Sans Arabic",Figtree,sans-serif}
+.try:hover{background:var(--ink);color:var(--bg)}
+pre.ex{margin:0;padding:14px;overflow-x:auto;direction:ltr;text-align:left;font-size:14px;line-height:1.65}
+.kw{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px;margin-top:10px;max-width:none}
+.kw span{display:flex;justify-content:space-between;gap:8px;padding:6px 10px;border:1px solid var(--rule);border-radius:8px;font-size:15px}
+.kw b{font-family:"JetBrains Mono",monospace;font-weight:400;color:var(--k);direction:ltr}
+@media(max-width:820px){.topic{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="guide" class="band guide">
+  <h2>دليل fif في صفحة واحدة</h2>
+  <p class="lead">كل مثال هنا يعمل كما هو. اضغط «جرّب» لينتقل إلى الساحة ويعمل فوراً.</p>
+  <nav class="toc" aria-label="مواضيع الدليل"><a href="#g-values">القيم</a><a href="#g-expr">التعابير</a><a href="#g-text">النصوص</a><a href="#g-fn">الدوال</a><a href="#g-match">الأنماط</a><a href="#g-types">الهياكل</a><a href="#g-errors">الأخطاء</a><a href="#g-annot">الأنواع</a><a href="#g-async">التزامن</a><a href="#g-gen">المولّدات</a><a href="#g-std">المكتبة</a><a href="#g-ar">العربية</a><a href="#g-test">الاختبارات</a></nav>
+
+  <article class="topic" id="g-values">
+    <div><h3>القيم ثابتة إلا إذا طلبت غير ذلك</h3>
+      <p><code>let</code> تعرّف قيمة لا تتغير، و <code>var</code> قيمة يمكن تغييرها. محاولة تغيير قيمة ثابتة خطأ يُكتشف قبل التشغيل.</p>
+      <p>الأعداد الصحيحة بلا حدود مثل Python. القيم الكاذبة اثنتان فقط: <code>false</code> و <code>nil</code>.</p></div>
+    <div class="box"><div class="boxbar"><span>fif</span><button class="try" type="button">جرّب</button></div><pre class="ex"><code>let name = "fif"          // ثابت
+var count = 0             // متغير
+count += 1
+let big = 2 ** 128        // لا يفيض أبداً
+let items = [1, 2, 3]
+let user = {name: "Sara", age: 28}
+print(name, count, big, items, user.name)</code></pre></div>
+  </article>
+
+  <article class="topic" id="g-expr">
+    <div><h3>كل شيء تعبير يُرجع قيمة</h3>
+      <p><code>if</code> و <code>match</code> والكتل تُرجع آخر قيمة فيها. الحلقة <code>loop</code> تُرجع ما تعطيه لـ <code>break</code>.</p>
+      <p>المقارنات تتسلسل كما في الرياضيات: <code>0 &lt; x &lt; 10</code>.</p></div>
+    <div class="box"><div class="boxbar"><span>fif</span><button class="try" type="button">جرّب</button></div><pre class="ex"><code>let x = 7
+let kind = if x % 2 == 0 { "زوجي" } else { "فردي" }
+let size = match x {
+  0 =&gt; "صفر"
+  1..=9 =&gt; "آحاد"
+  _ =&gt; "كبير"
+}
+var n = 0
+let first = loop {
+  n += 1
+  if n * n &gt; 50 { break n }
+}
+print(kind, size, first, 0 &lt; x &lt; 10)</code></pre></div>
+  </article>
+
+  <article class="topic" id="g-text">
+    <div><h3>النصوص تُنسَّق من داخلها</h3>
+      <p>اكتب أي تعبير بين <code>{ }</code> داخل النص، وأضف تنسيقاً بعد النقطتين: <code>.2</code> للمنازل العشرية، <code>,</code> لفواصل الآلاف، <code>x</code> للست عشري، <code>%</code> للنسبة، و <code>&gt;8</code> للمحاذاة.</p>
+      <p>النص بين علامتي <code>' '</code> لا يُنسَّق، مناسب لـ JSON والتعابير النمطية.</p></div>
+    <div class="box"><div class="boxbar"><span>fif</span><button class="try" type="button">جرّب</button></div><pre class="ex"><code>let item = "قهوة"
+let price = 12.5
+print("{item}: {price:.2} ريال")
+print("{1234567:,} | {255:x} | {0.25:%} | {"fif":&gt;8}")
+let raw = '{"json": "بلا تنسيق"}'
+let poem = """
+  سطر أول
+  سطر ثانٍ
+""".dedent()
+print(raw)
+print(poem)</code></pre></div>
+  </article>
+
+  <article class="topic" id="g-fn">
+    <div><h3>الدوال قصيرة، والأنبوب يربطها</h3>
+      <ul><li><code>fn f(x) = ...</code> دالة من سطر واحد، وقيم افتراضية ووسائط بالاسم.</li>
+        <li><code>x =&gt; x * 2</code> دالة مجهولة، والإغلاقات تحتفظ بحالتها.</li>
+        <li><code>|&gt;</code> يمرر القيمة وسيطاً أولاً للدالة التالية.</li>
+        <li><code>5.double()</code> يستدعي أي دالة عامة كأنها method.</li>
+        <li><code>@memo</code> مُزخرِف يحفظ النتائج.</li></ul></div>
+    <div class="box"><div class="boxbar"><span>fif</span><button class="try" type="button">جرّب</button></div><pre class="ex"><code>fn area(w, h = w) = w * h
+fn greet(name, greeting = "مرحباً") = "{greeting} يا {name}"
+print(area(3), area(3, 4))
+print(greet("ليلى", greeting: "أهلاً"))
+let double = x =&gt; x * 2
+print([1, 2, 3].map(double), 4.double())
+let total = 1..=10 |&gt; filter(x =&gt; x % 2 == 0) |&gt; sum()
+print(total)
+
+@memo
+fn fib(n) = if n &lt; 2 { n } else { fib(n - 1) + fib(n - 2) }
+print(fib(90))</code></pre></div>
+  </article>
+
+  <article class="topic" id="g-match">
+    <div><h3>match تفهم شكل البيانات</h3>
+      <p>الأنماط: قيم حرفية، ومدى <code>1..=9</code>، وبدائل <code>1 | 2</code>، وأنواع <code>n: Int</code>، وشروط <code>if</code>، وقوائم <code>[first, ...rest]</code>، وخرائط <code>{name}</code>، و enums <code>Some(x)</code>.</p>
+      <p>الأنماط نفسها تعمل في <code>let</code> و <code>for</code> و <code>if let</code>.</p></div>
+    <div class="box"><div class="boxbar"><span>fif</span><button class="try" type="button">جرّب</button></div><pre class="ex"><code>fn describe(v) = match v {
+  0 =&gt; "صفر"
+  n: Int if n &lt; 0 =&gt; "سالب"
+  [] =&gt; "قائمة فارغة"
+  [x] =&gt; "قائمة فيها {x} فقط"
+  [first, ...rest] =&gt; "تبدأ بـ {first} وبعدها {rest.len()}"
+  {name} =&gt; "خريطة اسمها {name}"
+  s: Str =&gt; "نص: {s}"
+  _ =&gt; "شيء آخر"
+}
+for v in [0, -3, [], [9], [1, 2, 3], {name: "fif"}, "مرحبا", 3.5] {
+  print(describe(v))
+}
+let [a, b, ...others] = [1, 2, 3, 4]
+if let Some(x) = Some(a + b) { print("x = {x}", others) }</code></pre></div>
+  </article>
+
+  <article class="topic" id="g-types">
+    <div><h3>هياكل وتعدادات وسمات</h3>
+      <p><code>struct</code> حقولها ثابتة إلا ما يبدأ بـ <code>var</code>، ويمكن تعريف المعاملات مثل <code>+</code> و <code>==</code> و <code>&lt;</code>. <code>enum</code> تحمل بيانات، و <code>trait</code> تجمع دوالاً مشتركة بقيم افتراضية.</p>
+      <p><code>impl Str { ... }</code> يضيف دوالاً حتى للأنواع المدمجة.</p></div>
+    <div class="box"><div class="boxbar"><span>fif</span><button class="try" type="button">جرّب</button></div><pre class="ex"><code>struct Point {
+  x: Num
+  y: Num = 0
+  fn +(self, o) = Point(self.x + o.x, self.y + o.y)
+}
+enum Shape {
+  Circle(r)
+  Square(side)
+  fn area(self) = match self {
+    Circle(r) =&gt; 3.14159 * r * r
+    Square(s) =&gt; s * s
+  }
+}
+trait Named {
+  fn name(self)
+  fn hello(self) = "أنا {self.name()}"
+}
+impl Named for Point {
+  fn name(self) = "نقطة"
+}
+print(Point(1, 2) + Point(3), Square(4).area(), Point(0).hello())</code></pre></div>
+  </article>
+
+  <article class="topic" id="g-errors">
+    <div><h3>الخطأ قيمة تتعامل معها</h3>
+      <ul><li><code>Ok(v)</code> و <code>Err(e)</code> نتيجتان، و <code>?</code> يُرجع الخطأ فوراً من الدالة.</li>
+        <li><code>try { } catch e { }</code> تعبير يُرجع قيمة، و <code>try تعبير</code> يحوّل أي استثناء إلى <code>Err</code>.</li>
+        <li><code>defer</code> ينفَّذ عند خروج الدالة مهما حدث.</li>
+        <li>رسائل الأخطاء تذكر نوعها والسطر ومسار الاستدعاء.</li></ul></div>
+    <div class="box"><div class="boxbar"><span>fif</span><button class="try" type="button">جرّب</button></div><pre class="ex"><code>fn safe_div(a, b) = if b == 0 { Err("القسمة على صفر") } else { Ok(a / b) }
+fn calc(a, b) {
+  let r = safe_div(a, b)?
+  Ok(r * 10)
+}
+print(calc(10, 2), calc(1, 0))
+
+let v = try { [1, 2][5] } catch e { "تم التقاط {e.kind}" }
+print(v)
+
+fn job() {
+  defer print("تنظيف: يُنفَّذ دائماً")
+  throw "فشل"
+}
+print(try job())</code></pre></div>
+  </article>
+
+  <article class="topic" id="g-annot">
+    <div><h3>الأنواع اختيارية لكنها حقيقية</h3>
+      <p>اكتب النوع حين تريد: <code>Int</code> و <code>Str</code> و <code>List[Int]</code> و <code>Map[Str, Int]</code> و <code>Int?</code> لقبول nil و <code>Int | Str</code>. fif تفحص الوسائط والقيم المُرجعة والمتغيرات أثناء التشغيل وتشرح الخطأ بدقة.</p></div>
+    <div class="box"><div class="boxbar"><span>fif</span><button class="try" type="button">جرّب</button></div><pre class="ex"><code>fn add(a: Int, b: Int) -&gt; Int = a + b
+print(add(2, 3))
+print(try add(2, "3"))
+fn first_or_nil(xs: List[Int]) -&gt; Int? = if xs.is_empty() { nil } else { xs[0] }
+print(first_or_nil([]), first_or_nil([7, 8]))
+print(5 is Int, "x" is Int | Str, nil is Str?)</code></pre></div>
+  </article>
+
+  <article class="topic" id="g-async">
+    <div><h3>آلاف المهام في وقت واحد</h3>
+      <p><code>spawn</code> يشغّل دالة في خيط خفيف ويُرجع مهمة، و <code>await</code> ينتظر نتيجتها أو قائمة مهام. القنوات <code>channel()</code> تنقل القيم بين المهام، و <code>for</code> تقرأ القناة حتى تُغلق.</p>
+      <p>إذا انتظرت كل المهام إلى الأبد تخبرك fif بوجود جمود بدل أن تتجمد.</p></div>
+    <div class="box"><div class="boxbar"><span>fif</span><button class="try" type="button">جرّب</button></div><pre class="ex"><code>fn download(name, ms) {
+  sleep(ms)
+  "تم تنزيل {name}"
+}
+let tasks = [spawn download("أ", 30), spawn download("ب", 10)]
+print(await tasks)
+
+let ch = channel()
+spawn {
+  for i in 1..=3 { ch.send(i) }
+  ch.close()
+}
+for x in ch { print("استلمت", x) }
+print(parallel_map([1, 2, 3], x =&gt; x * 10))</code></pre></div>
+  </article>
+
+  <article class="topic" id="g-gen">
+    <div><h3>المولّدات تحسب عند الحاجة فقط</h3>
+      <p>أي دالة فيها <code>yield</code> تصبح مولّداً كسولاً. سلاسل <code>map</code> و <code>filter</code> و <code>take</code> على المولّد لا تحسب إلا ما تطلبه، فتعمل حتى مع متتاليات لا نهائية.</p></div>
+    <div class="box"><div class="boxbar"><span>fif</span><button class="try" type="button">جرّب</button></div><pre class="ex"><code>fn evens() {
+  var n = 0
+  loop {
+    yield n
+    n += 2
+  }
+}
+print(evens().take(5).to_list())
+print(evens().map(x =&gt; x * x).filter(x =&gt; x &gt; 10).take(3).to_list())
+let g = evens()
+print(g.next(), g.next())</code></pre></div>
+  </article>
+
+  <article class="topic" id="g-std">
+    <div><h3>مكتبة قياسية، نصفها مكتوب بـ fif نفسها</h3>
+      <ul><li>نصوص: <code>split</code> <code>upper</code> <code>replace</code> <code>find_all</code> <code>pad_start</code> وغيرها.</li>
+        <li>قوائم وخرائط ومجموعات: <code>sorted</code> <code>unique</code> <code>chunk</code> <code>group_by</code> <code>keys</code> <code>union</code>.</li>
+        <li>وحدات: <code>math</code> <code>random</code> <code>json</code> <code>time</code>، وفي سطر الأوامر <code>fs</code> و <code>os</code>.</li>
+        <li>اكتب <code>methods(x)</code> لترى كل ما يمكن فعله بقيمة.</li></ul></div>
+    <div class="box"><div class="boxbar"><span>fif</span><button class="try" type="button">جرّب</button></div><pre class="ex"><code>print(math.sqrt(2).round(3), math.factorial(20))
+print("مرحباً بالعالم".split(), "fif".upper(), "a,b".split(","))
+print([3, 1, 2].sorted(), [1, 2, 3].sum(), {a: 1}.keys())
+print(["apple", "avocado", "kiwi"].group_by(s =&gt; s[0]))
+print(json.stringify({lang: "fif", fast: true}))
+random.seed(7)
+print(random.int(1, 6), methods(1..3).len() &gt; 5)</code></pre></div>
+  </article>
+
+  <article class="topic" id="g-ar">
+    <div><h3>اكتب بالعربية إن شئت</h3>
+      <p>كل كلمة مفتاحية لها مرادف عربي، ويمكن خلط العربية والإنجليزية في الملف نفسه، والأسماء العربية للمتغيرات والدوال مدعومة.</p>
+      <div class="kw"><span>ليكن <b>let</b></span><span>متغير <b>var</b></span><span>دالة <b>fn</b></span><span>أرجع <b>return</b></span><span>إذا <b>if</b></span><span>وإلا <b>else</b></span><span>طالما <b>while</b></span><span>لكل <b>for</b></span><span>في <b>in</b></span><span>كرر <b>loop</b></span><span>اكسر <b>break</b></span><span>استمر <b>continue</b></span><span>طابق <b>match</b></span><span>هيكل <b>struct</b></span><span>تعداد <b>enum</b></span><span>سمة <b>trait</b></span><span>نفذ <b>impl</b></span><span>صح <b>true</b></span><span>خطأ <b>false</b></span><span>عدم <b>nil</b></span><span>و <b>and</b></span><span>أو <b>or</b></span><span>ليس <b>not</b></span><span>هو <b>is</b></span><span>حاول <b>try</b></span><span>التقط <b>catch</b></span><span>ارم <b>throw</b></span><span>انطلق <b>spawn</b></span><span>انتظر <b>await</b></span><span>أنتج <b>yield</b></span><span>أجل <b>defer</b></span><span>استورد <b>import</b></span><span>تأكد <b>assert</b></span><span>افعل <b>do</b></span><span>اختبار <b>test</b></span><span>اطبع <b>print</b></span><span>طول <b>len</b></span><span>نوع <b>type</b></span><span>مدى <b>range</b></span><span>مجموع <b>sum</b></span></div></div>
+    <div class="box"><div class="boxbar"><span>fif</span><button class="try" type="button">جرّب</button></div><pre class="ex"><code>دالة مربع(س) = س * س
+ليكن الأرقام = [1, 2, 3, 4]
+لكل ن في الأرقام {
+  إذا ن % 2 == 0 {
+    اطبع("{ن} زوجي ومربعه {مربع(ن)}")
+  }
+}</code></pre></div>
+  </article>
+
+  <article class="topic" id="g-test">
+    <div><h3>الاختبارات تسكن مع الكود</h3>
+      <p>اكتب <code>test "الاسم" { ... }</code> في أي ملف، ثم اضغط «الاختبارات». <code>assert</code> تعرض طرفي المقارنة عند الفشل فتفهم السبب فوراً.</p></div>
+    <div class="box"><div class="boxbar"><span>fif</span><button class="try" type="button">جرّب</button></div><pre class="ex"><code>fn slug(s) = s.lower().split().join("-")
+test "slug joins words" {
+  assert slug("Hello Fif") == "hello-fif"
+}
+print("اضغط «الاختبارات» لتشغيل الكتلة أعلاه")</code></pre></div>
+  </article>
+</section>
+
+<style>
+.cli{border-top:2px solid var(--ink)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px 40px;margin-top:16px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:start;padding:9px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600;color:var(--soft)}
+td code{white-space:nowrap;direction:ltr;unicode-bidi:isolate;font-size:14px}
+.note ul{margin:8px 0 0;padding-inline-start:20px;max-width:64ch}
+.note li{margin-bottom:8px}
+footer{border-top:2px solid var(--ink);padding:18px max(4vw,16px);color:var(--soft);font-size:14px}
+@media(max-width:820px){.cols{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="cli" class="band cli">
+  <h2>شغّل fif على حاسوبك</h2>
+  <div class="cols">
+    <div>
+      <p>تحتاج Node.js 16 أو أحدث فقط، بلا أي مكتبات إضافية. افتح مجلد fif ثم استخدم:</p>
+      <div class="scroll"><table>
+        <thead><tr><th>الأمر</th><th>ماذا يفعل</th></tr></thead>
+        <tbody>
+          <tr><td><code>node bin/fif.js app.fif</code></td><td>يشغّل برنامجاً</td></tr>
+          <tr><td><code>node bin/fif.js</code></td><td>سطر تفاعلي يحفظ حالتك</td></tr>
+          <tr><td><code>node bin/fif.js test app.fif</code></td><td>يشغّل كتل test</td></tr>
+          <tr><td><code>node bin/fif.js dis app.fif</code></td><td>يعرض الـ bytecode</td></tr>
+          <tr><td><code>node bin/fif.js -e 'print(1)'</code></td><td>يشغّل سطراً مباشرة</td></tr>
+          <tr><td><code>npm test</code></td><td>يشغّل اختبارات اللغة كلها</td></tr>
+        </tbody>
+      </table></div>
+      <p>في سطر الأوامر تستطيع تقسيم برنامجك إلى ملفات: <code>import "utils.fif" as u</code>، والقراءة والكتابة عبر الوحدة <code>fs</code>.</p>
+    </div>
+    <div class="note">
+      <h3>ما الذي لا تعد به fif</h3>
+      <ul>
+        <li>السرعة: fif تترجم الكود إلى bytecode تنفّذه آلة افتراضية مكتوبة بـ JavaScript. هذا أسرع بكثير من المفسِّر البسيط، لكنه أبطأ من C و Rust و Go التي تُترجَم إلى كود الآلة.</li>
+        <li>الانتظار داخل الدوال الأصلية: لا يمكن استخدام <code>await</code> أو <code>sleep</code> أو القنوات داخل دالة تستدعيها المكتبة الأصلية مثل مفتاح <code>sorted</code> أو <code>str()</code>. ضع الانتظار داخل <code>for</code> أو استخدم <code>map</code> و <code>filter</code> فهما مكتوبتان بـ fif.</li>
+        <li>لا يوجد مدير حزم بعد، والاستيراد بين الملفات متاح في سطر الأوامر فقط.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+</main>
+<footer>fif الإصدار 1.0. مُصرِّف إلى bytecode وآلة افتراضية ومكتبة قياسية، يعمل في المتصفح وعلى Node.js.</footer>
+
+<script>/*FIF_BUNDLE*/</script>
+<script>
+{
+const EXAMPLES = /*FIF_EXAMPLES*/[];
+const TITLES = {
+  '01_hello.fif': 'مرحباً fif', '02_functions.fif': 'الدوال والأنبوب', '03_pattern_matching.fif': 'مطابقة الأنماط',
+  '04_structs_traits.fif': 'الهياكل والسمات', '05_errors.fif': 'الأخطاء و Result', '06_concurrency.fif': 'التزامن والقنوات',
+  '07_generators.fif': 'المولّدات الكسولة', '08_big_numbers.fif': 'أعداد بلا حدود', '09_arabic.fif': 'البرمجة بالعربية',
+  '10_algorithms.fif': 'خوارزميات', '11_data.fif': 'البيانات و JSON', '12_types.fif': 'الأنواع المفحوصة', '13_tests.fif': 'الاختبارات',
+};
+const LINES = [
+  { lang: 'Python', c: '--blue', st: ['[x for x in xs]', 'xs[1:-1]', '2 ** 100', '@memo', 'yield'] },
+  { lang: 'Rust', c: '--red', st: ['let / var', 'match', 'enum', 'Result + ?', 'trait'] },
+  { lang: 'Go', c: '--green', st: ['spawn', 'channel', 'defer'] },
+  { lang: 'Kotlin / Swift', c: '--amber', st: ['?.', '??', '"{x}"', 'name: v', 'impl Str'] },
+  { lang: 'TypeScript', c: '--teal', st: ['x: Int', 'A | B', 'Int?'] },
+  { lang: 'Elixir / F#', c: '--violet', st: ['|>'] },
+  { lang: 'Zig / D / Nim', c: '--pink', st: ['test', 'x.f()'] },
+  { lang: 'العربية', c: '--sepia', st: ['دالة', 'إذا', 'لكل'] },
+];
+const $ = (id) => document.getElementById(id);
+const code = $('code'), hl = $('hl'), gut = $('gutter'), band = $('errband');
+const out = $('console'), bc = $('bytecode'), statusEl = $('status'), sel = $('examples');
+const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ── syntax highlighting ──
+const KW = new Set(('let var fn return if else while for in loop break continue match struct enum trait impl and or not is spawn await yield defer try catch throw import assert do test as ' +
+  'ليكن متغير دالة أرجع ارجع إذا اذا وإلا والا طالما لكل في كرر اكسر استمر طابق هيكل تعداد سمة نفذ و أو او ليس هو انطلق انتظر أنتج انتج أجل اجل حاول التقط ارم استورد تأكد تاكد افعل اختبار باسم').split(' '));
+const CONSTS = new Set(['true', 'false', 'nil', 'self', 'صح', 'خطأ', 'خطا', 'عدم']);
+const TOK = /(\/\/[^\n]*|#[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|("""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?)|(\b0[xob][0-9a-fA-F_]+|\b\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?)|([\p{L}_][\p{L}\p{N}\p{M}_‌‍]*)|([\s\S])/gu;
+function highlight(src) {
+  let html = '', m;
+  TOK.lastIndex = 0;
+  while ((m = TOK.exec(src))) {
+    const [t, com, str, num, id] = m;
+    if (com) html += `<span class="c">${esc(com)}</span>`;
+    else if (str) html += `<span class="s">${str[0] === '"' ? esc(str).replace(/\{[^{}\n]*\}/g, (x) => `<span class="i">${x}</span>`) : esc(str)}</span>`;
+    else if (num) html += `<span class="n">${num}</span>`;
+    else if (id) {
+      const cls = KW.has(id) ? 'k' : CONSTS.has(id) ? 'n' : /^\p{Lu}/u.test(id) ? 't' : src[TOK.lastIndex] === '(' ? 'f' : '';
+      html += cls ? `<span class="${cls}">${esc(id)}</span>` : esc(id);
+    } else html += esc(t);
+  }
+  return html;
+}
+
+// ── editor ──
+const lineHeight = () => parseFloat(getComputedStyle(code).lineHeight) || 24;
+let lineCount = 0;
+function sync() {
+  const x = code.scrollLeft, y = code.scrollTop;
+  hl.style.transform = `translate(${-x}px,${-y}px)`;
+  gut.style.transform = `translateY(${-y}px)`;
+  band.style.transform = `translateY(${-y}px)`;
+}
+function render() {
+  const src = code.value;
+  hl.innerHTML = highlight(src) + '\n';
+  const n = src.split('\n').length;
+  if (n !== lineCount) { lineCount = n; gut.textContent = Array.from({ length: n }, (_, i) => i + 1).join('\n'); }
+  sync();
+}
+function markError(line) {
+  if (!line) return;
+  band.style.top = `${12 + (line - 1) * lineHeight()}px`;
+  band.hidden = false;
+  sync();
+}
+const clearError = () => { band.hidden = true; };
+let saveTimer = 0;
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { try { localStorage.setItem('fif.code', code.value); } catch (e) { /* storage unavailable */ } }, 300);
+}
+function setCode(src) {
+  code.value = src;
+  code.scrollTop = 0;
+  code.scrollLeft = 0;
+  clearError();
+  render();
+  save();
+}
+function insert(text) {
+  code.focus();
+  if (!document.execCommand('insertText', false, text)) { code.setRangeText(text, code.selectionStart, code.selectionEnd, 'end'); render(); save(); }
+}
+let trapTab = true;
+code.addEventListener('input', () => { clearError(); render(); save(); });
+code.addEventListener('scroll', sync);
+code.addEventListener('blur', () => { trapTab = true; });
+code.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); runCode('run'); return; }
+  if (e.key === 'Escape') { trapTab = false; return; }
+  if (e.key === 'Tab' && trapTab && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); insert('  '); return; }
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+    const v = code.value, s = code.selectionStart;
+    const line = v.slice(v.lastIndexOf('\n', s - 1) + 1, s);
+    let ind = line.match(/^[ \t]*/)[0];
+    if (/[{([]\s*$/.test(line) || /=>\s*$/.test(line)) ind += '  ';
+    e.preventDefault();
+    insert('\n' + ind);
+  }
+});
+
+// ── output ──
+const MAX_OUT = 200000;
+let outLen = 0, pending = [], frame = 0;
+function flush() {
+  if (frame) { cancelAnimationFrame(frame); frame = 0; }
+  if (!pending.length) return;
+  const frag = document.createDocumentFragment();
+  for (const [t, c] of pending) {
+    if (c) { const s = document.createElement('span'); s.className = c; s.textContent = t; frag.append(s); } else frag.append(t);
+  }
+  pending = [];
+  const atEnd = out.scrollHeight - out.scrollTop - out.clientHeight < 40;
+  out.append(frag);
+  if (atEnd) out.scrollTop = out.scrollHeight;
+}
+function write(text, cls) {
+  if (outLen > MAX_OUT) return;
+  outLen += text.length;
+  if (outLen > MAX_OUT) text += '\n… توقّف عرض المخرجات بعد 200 ألف حرف\n';
+  pending.push([text, cls || '']);
+  if (!frame) frame = requestAnimationFrame(() => { frame = 0; flush(); });
+}
+const setStatus = (text, kind) => { statusEl.textContent = text; statusEl.dataset.k = kind; };
+function showTab(which) {
+  const bcOn = which === 'bc';
+  $('tab-out').setAttribute('aria-selected', String(!bcOn));
+  $('tab-bc').setAttribute('aria-selected', String(bcOn));
+  out.hidden = bcOn;
+  bc.hidden = !bcOn;
+  if (bcOn) {
+    try { bc.textContent = fif.disassembleSource(code.value, 'main.fif'); }
+    catch (e) { bc.textContent = e && e.kind ? fif.formatCompileError(e, code.value) : String(e); }
+  }
+}
+function errorLine(r) {
+  if (r.compileError && r.error && r.error.line) return r.error.line;
+  const m = /\(main\.fif:(\d+)\)/.exec(r.errorText || '');
+  return m ? Number(m[1]) : 0;
+}
+
+// ── running ──
+let vm = null;
+function setRunning(on) { $('run').disabled = on; $('tests').disabled = on; $('stop').disabled = !on; }
+async function runCode(mode) {
+  if (vm) return;
+  out.textContent = '';
+  outLen = 0;
+  pending = [];
+  clearError();
+  showTab('out');
+  const src = code.value;
+  const input = $('stdin').value, lines = input ? input.split('\n') : [];
+  let li = 0;
+  const thisVM = fif.createVM({
+    stdout: (s) => write(s),
+    stderr: (s) => write(s, 'e'),
+    stdin: (prompt) => {
+      if (prompt) write(prompt);
+      if (li < lines.length) { const l = lines[li++]; write(l + '\n', 'in'); return l; }
+      write('(لا توجد مدخلات: أضفها في خانة المدخلات)\n', 'd');
+      return null;
+    },
+  });
+  thisVM.deadline = performance.now() + 30000;
+  vm = thisVM;
+  setRunning(true);
+  setStatus('يعمل…', 'run');
+  const t0 = performance.now();
+  try {
+    const r = mode === 'test' ? await fif.runTests(src, { vm: thisVM, file: 'main.fif' }) : await fif.run(src, { vm: thisVM, file: 'main.fif' });
+    flush();
+    const ms = Math.round(performance.now() - t0);
+    if (thisVM.stopped) { write('\nأوقفتَ البرنامج.\n', 'd'); setStatus('توقّف', 'stop'); }
+    else if (mode === 'test' && !r.errorText) {
+      if (!r.results.length) { write('لا توجد كتل test في هذا الكود.\n', 'd'); setStatus('لا اختبارات', 'idle'); }
+      else {
+        for (const t of r.results) write(t.ok ? `✓ ${t.name}\n` : `✗ ${t.name}\n    ${t.error.split('\n').join('\n    ')}\n`, t.ok ? 'ok' : 'e');
+        write(`\n${r.passed} ناجح، ${r.failed} فاشل\n`, r.failed ? 'e' : 'ok');
+        setStatus(r.failed ? `${r.failed} فاشل` : 'نجحت كلها', r.failed ? 'err' : 'ok');
+      }
+    } else if (r.ok) setStatus(`انتهى في ${ms} ms`, 'ok');
+    else {
+      write((outLen ? '\n' : '') + r.errorText + '\n', 'e');
+      markError(errorLine(r));
+      setStatus('خطأ', 'err');
+    }
+  } catch (e) {
+    write(`خطأ داخلي: ${e && e.message}\n`, 'e');
+    setStatus('خطأ', 'err');
+  } finally {
+    flush();
+    if (vm === thisVM) vm = null;
+    setRunning(false);
+  }
+}
+$('run').addEventListener('click', () => runCode('run'));
+$('tests').addEventListener('click', () => runCode('test'));
+$('stop').addEventListener('click', () => { if (vm) vm.stopped = true; });
+$('tab-out').addEventListener('click', () => showTab('out'));
+$('tab-bc').addEventListener('click', () => showTab('bc'));
+$('copy').addEventListener('click', () => {
+  const b = $('copy'), label = b.textContent;
+  const done = (t) => { b.textContent = t; setTimeout(() => { b.textContent = label; }, 1400); };
+  try { navigator.clipboard.writeText(code.value).then(() => done('نُسخ'), () => done('تعذّر النسخ')); } catch (e) { done('تعذّر النسخ'); }
+});
+
+// ── examples and guide ──
+sel.innerHTML = EXAMPLES.map((e) => `<option value="${esc(e.file)}">${esc(TITLES[e.file] || e.file)}</option>`).join('');
+sel.addEventListener('change', () => { const ex = EXAMPLES.find((e) => e.file === sel.value); if (ex) setCode(ex.code); });
+for (const pre of document.querySelectorAll('pre.ex')) {
+  const src = pre.textContent;
+  pre.firstElementChild.innerHTML = highlight(src);
+  pre.parentElement.querySelector('.try').addEventListener('click', () => {
+    setCode(src);
+    $('play').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    runCode('run');
+  });
+}
+for (const c of document.querySelectorAll('.lg code')) c.innerHTML = highlight(c.textContent);
+
+// ── metro map ──
+const fig = $('metro'), svg = $('metro-svg');
+function drawMetro() {
+  const W = fig.clientWidth, n = LINES.length, gap = 56, top = 52;
+  const H = top + gap * (n - 1) + 56;
+  fig.style.height = `${H}px`;
+  const startX = W - 168, hubX = Math.max(170, W * 0.2), midY = top + (gap * (n - 1)) / 2;
+  let s = '';
+  LINES.forEach((L, i) => {
+    const y = top + i * gap;
+    s += `<path class="ln" d="M${startX} ${y}H${hubX}" style="stroke:var(${L.c})"/>`;
+    s += `<text class="lang" x="${W - 10}" y="${y + 5}" text-anchor="end" style="fill:var(--ink)">${esc(L.lang)}</text>`;
+    const span = startX - hubX - 70;
+    L.st.forEach((name, j) => {
+      const x = startX - 34 - (span * (j + 0.5)) / L.st.length;
+      const ly = j % 2 ? y + 24 : y - 14;
+      s += `<circle class="st" cx="${x}" cy="${y}" r="7" style="fill:var(--bg);stroke:var(${L.c})"/>`;
+      s += `<text class="sl" x="${x}" y="${ly}" text-anchor="middle" style="fill:var(--ink);stroke:var(--bg)">${esc(name)}</text>`;
+    });
+  });
+  s += `<path d="M${hubX} ${midY}H48" stroke-width="14" stroke-linecap="round" fill="none" style="stroke:var(--ink)"/>`;
+  s += `<rect x="${hubX - 15}" y="${top - 20}" width="30" height="${gap * (n - 1) + 40}" rx="15" stroke-width="5" style="fill:var(--bg);stroke:var(--ink)"/>`;
+  s += `<circle cx="48" cy="${midY}" r="16" stroke-width="6" style="fill:var(--bg);stroke:var(--ink)"/>`;
+  s += `<text x="48" y="${midY - 32}" text-anchor="middle" style="fill:var(--ink);font:800 34px Figtree,sans-serif">fif</text>`;
+  svg.innerHTML = s;
+}
+const metroObserver = new ResizeObserver(drawMetro);
+metroObserver.observe(fig);
+
+// ── start: restore this viewer's draft, or open on the first example already run ──
+let saved = null;
+try { saved = localStorage.getItem('fif.code'); } catch (e) { saved = null; }
+const match = saved ? EXAMPLES.find((e) => e.code === saved) : null;
+if (match) sel.value = match.file;
+setCode(saved || (EXAMPLES[0] ? EXAMPLES[0].code : 'print("Hello from fif!")'));
+if (!saved || match) runCode('run');
+}
+</script>
+</body>
+</html>

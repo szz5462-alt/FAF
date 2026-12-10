@@ -1,0 +1,16 @@
+// اختبارات داخل الملف نفسه (مثل Zig وRust): اضغط زر «الاختبارات»
+fn slugify(s) = s.lower().trim().split().join("-")
+
+test "slugify joins words with dashes" {
+  assert slugify("Hello World") == "hello-world"
+}
+
+test "slugify trims spaces" {
+  assert slugify("  fif  ") == "fif"
+}
+
+test "this one fails on purpose" {
+  assert 1 + 1 == 3, "fif shows both sides of a failed comparison"
+}
+
+print(slugify("Merge All Languages"))
