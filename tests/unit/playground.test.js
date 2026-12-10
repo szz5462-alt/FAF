@@ -58,6 +58,14 @@ test('playground: run, examples, stop, errors, bytecode, tests and phone layout'
     await page.click('#tests');
     await out.getByText('2 ناجح').waitFor({ timeout: 10000 });
 
+    // tests that check themselves run in the page and report their runs and schedules
+    await page.selectOption('#examples', '14_verified.fif');
+    await page.click('#tests');
+    await out.getByText('2 ناجح، 2 فاشل').waitFor({ timeout: 30000 });
+    const report = await out.textContent();
+    assert.match(report, /\(300 schedules\)/);
+    assert.match(report, /xs = \[0, 0\]/);
+
     // exit() with a code ends the run and says so
     await page.fill('#code', 'print("a")\nexit(3)\nprint("b")');
     await page.click('#run');

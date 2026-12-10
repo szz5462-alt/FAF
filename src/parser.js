@@ -10,6 +10,9 @@ const OPEN = new Set(['(', '[', '{']);
 const CLOSE = new Set([')', ']', '}']);
 const UPPER = /^\p{Lu}/u;
 
+// the clauses of a test header, in English and Arabic
+const TEST_OPTIONS = { runs: 'runs', schedules: 'schedules', seed: 'seed', 'مرات': 'runs', 'ترتيبات': 'schedules', 'بذرة': 'seed' };
+
 class Parser {
   constructor(src, file, line0, col0) {
     this.src = src;
@@ -327,10 +330,31 @@ class Parser {
     return this.node('Import', t, { path, alias });
   }
 
+  // test "name" [for x: T, …] [runs N] [schedules N] [seed N] { … }
   parseTest() {
     const t = this.next();
     const name = this.next().v;
-    return this.node('Test', t, { name, body: this.parseBlock() });
+    const opts = { params: [], runs: null, schedules: null, seed: null };
+    for (;;) {
+      if (this.accept('for')) {
+        do {
+          const p = this.tok;
+          const pname = this.expectId('a name for the generated value');
+          this.expect(':', `after '${pname}': a generated value needs a type, like ${pname}: Int`);
+          opts.params.push({ name: pname, pattern: null, type: this.parseType(), def: null, rest: false, line: p.line, col: p.col });
+        } while (this.accept(','));
+        continue;
+      }
+      const opt = this.tok.t === 'id' ? TEST_OPTIONS[this.tok.v] : undefined;
+      if (opt && this.peekTok().t === 'num') {
+        const w = this.next(), n = this.next().v;
+        if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || (opt !== 'seed' && n < 1)) this.fail(`${w.v} needs a whole number${opt === 'seed' ? '' : ' of at least 1'}`, w);
+        opts[opt] = n;
+        continue;
+      }
+      break;
+    }
+    return this.node('Test', t, { name, ...opts, body: this.parseBlock() });
   }
 
   parseDefer() {

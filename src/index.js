@@ -8,7 +8,7 @@ const stdlib = require('./stdlib');
 const PRELUDE = require('./prelude');
 const { disassemble } = require('./disasm');
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 
 function compileWith(vm, source, file, module, opts = {}) {
   const ast = new Parser(source, file).parseProgram();

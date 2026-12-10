@@ -1,0 +1,49 @@
+// Tests that check themselves.
+//   test … for x: Type   runs the test on 100 generated inputs, and shrinks a failure to its simplest form
+//   test … schedules N   runs it under N different orderings of its tasks, to catch races
+// Press "Tests" in the playground, or run: fif test examples/14_verified.fif
+
+fn sort_desc(xs) = xs.sorted(reverse: true)
+
+test "sorting keeps every item" for xs: List[Int] {
+  let ys = sort_desc(xs)
+  assert ys.len() == xs.len()
+  assert ys.sorted() == xs.sorted()
+}
+
+// a wrong belief: it fails, and the report shows the simplest list that breaks it
+test "a bug: unique keeps the length" for xs: List[Int] {
+  assert xs.unique().len() == xs.len()
+}
+
+// two tasks move money at the same time
+test "a race: transfers keep the total" schedules 300 {
+  var a = 100
+  var b = 0
+  fn move(n) {
+    let x = a      // read…
+    a = x - n      // …then write: another task can run in between
+    b = b + n
+  }
+  await [spawn move(10), spawn move(20)]
+  assert a + b == 100
+}
+
+// the fix: one task owns the money, the others send it requests
+test "fixed: one owner and a channel" schedules 300 {
+  let requests = channel()
+  var a = 100
+  var b = 0
+  let owner = spawn {
+    for n in requests {
+      a -= n
+      b += n
+    }
+  }
+  await [spawn requests.send(10), spawn requests.send(20)]
+  requests.close()
+  await owner
+  assert a + b == 100
+}
+
+print("اضغط «الاختبارات» لتشغيل الاختبارات الأربعة")

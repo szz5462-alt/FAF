@@ -98,7 +98,7 @@ async function testFiles(files) {
       continue;
     }
     for (const t of r.results) {
-      if (t.ok) { passed++; console.log(`  ✓ ${t.name}`); }
+      if (t.ok) { passed++; console.log(`  ✓ ${t.name}${t.detail ? ` (${t.detail})` : ''}`); }
       else { failed++; console.log(`  ✗ ${t.name}\n      ${t.error.split('\n').join('\n      ')}`); }
     }
   }

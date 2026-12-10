@@ -81,3 +81,11 @@ test('an error in a spawned task that nothing awaited is reported', async () => 
   const r2 = await fif.run('let t = spawn { throw "boom" }\nprint(try await t)', { stdout: () => {} });
   assert.equal(r2.ok, true, r2.errorText);
 });
+
+test('a blocking method called through a bound method waits and resumes, also under spawn', async () => {
+  let out = '';
+  const src = 'let ch = channel()\nlet send = ch.send\nspawn { print("got", ch.recv()) }\nsend(5)\nlet t = spawn ch.send(6)\nprint("got", ch.recv())\nawait t';
+  const r = await fif.run(src, { stdout: (s) => { out += s; } });
+  assert.equal(r.ok, true, r.errorText);
+  assert.equal(out, 'got 5\ngot 6\n');
+});

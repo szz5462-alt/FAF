@@ -107,6 +107,9 @@ class VM {
     this.yielded = null;
     this.stopped = false;
     this.sliceBudget = 4000;
+    this.explore = null; // a seeded generator while a test explores schedules
+    this.vclock = 0; // virtual milliseconds while exploring, so sleep() does not wait
+    this.exploreSlices = 0;
     this.deadline = 0;
     this.failedTasks = []; // spawned tasks that failed; reported at the end unless awaited
     this.mainFiber = null;
@@ -157,7 +160,9 @@ class VM {
     }
     if (callee instanceof BoundMethod) {
       stack[at] = callee.receiver;
-      return this.callMethodValue(fiber, callee.receiver, callee.method, argc, kw);
+      const r = this.callMethodValue(fiber, callee.receiver, callee.method, argc, kw);
+      if (r === -1) stack[at] = callee; // a call that has to wait is made again later: keep what is being called
+      return r;
     }
     if (callee instanceof StructType) {
       if (!callee.ctor) throw new FifError('TypeError', `${callee.name} cannot be constructed`);
@@ -741,6 +746,7 @@ class VM {
     const stack = fiber.stack, frames = fiber.frames;
     let frame = null, closure = null, code = null, consts = null, globals = null, base = 0, ip = 0, sp = fiber.sp;
     let budget = nested ? 1 << 20 : this.sliceBudget;
+    const explore = !nested && this.explore !== null;
     for (;;) {
       try {
         if (fiber.startArgc >= 0) {
@@ -759,6 +765,8 @@ class VM {
         closure = frame.closure; code = closure.proto.code; consts = closure.proto.consts;
         globals = closure.proto.module.globals; base = frame.base; ip = frame.ip; sp = fiber.sp;
         for (;;) {
+          // an explored schedule may switch tasks between any two instructions
+          if (explore && --budget < 0) { frame.ip = ip; fiber.sp = sp; return ST_BUDGET; }
           switch (code[ip++]) {
             case OP.CONST: stack[sp++] = consts[code[ip++]]; break;
             case OP.NIL: stack[sp++] = null; break;
@@ -1260,8 +1268,8 @@ class VM {
               throw new FifError('AssertionError', text);
             }
             case OP.TEST_REGISTER: {
-              const name = consts[code[ip++]], fn = stack[--sp];
-              this.tests.push({ name, fn, file: closure.proto.file });
+              const info = consts[code[ip++]], fn = stack[--sp];
+              this.tests.push({ ...info, fn, file: closure.proto.file });
               break;
             }
             default:
@@ -1859,7 +1867,13 @@ class VM {
       if (this.stopped) return 'stopped';
       if (stopWhen && stopWhen()) return 'done';
       if (this.runQueue.length) {
-        const f = this.runQueue.shift();
+        let f;
+        if (this.explore) {
+          // an explored schedule: a random ready task runs for a random, often tiny, number of instructions
+          f = this.runQueue.splice(this.explore.int(this.runQueue.length), 1)[0];
+          this.sliceBudget = this.explore.int(this.explore.int(2) ? 6 : 60);
+          if (++this.exploreSlices > 2000000) return 'stuck';
+        } else f = this.runQueue.shift();
         if (f.state !== 'ready') continue;
         f.state = 'running';
         const st = this.execute(f, false);
@@ -1873,6 +1887,7 @@ class VM {
         continue;
       }
       if (this.timers.length) {
+        if (this.explore) { this.vclock = Math.max(this.vclock, this.timers[0].at); this.fireTimers(); continue; }
         const wait = this.timers[0].at - now();
         if (wait > 0) await hostSleep(wait);
         this.fireTimers();
@@ -1883,8 +1898,10 @@ class VM {
     }
   }
 
+  clock() { return this.explore ? this.vclock : now(); }
+
   fireTimers() {
-    const t = now();
+    const t = this.clock();
     while (this.timers.length && this.timers[0].at <= t) {
       const tm = this.timers.shift();
       this.wake(tm.fiber, null);
@@ -1892,7 +1909,7 @@ class VM {
   }
 
   addTimer(ms, fiber) {
-    const at = now() + Math.max(0, ms);
+    const at = this.clock() + Math.max(0, ms);
     let i = this.timers.length;
     while (i > 0 && this.timers[i - 1].at > at) i--;
     this.timers.splice(i, 0, { at, fiber });
@@ -1936,21 +1953,287 @@ class VM {
   async runTests() {
     const results = [];
     for (const t of this.tests) {
-      const f = new Fiber(t.name);
-      f.stack[0] = t.fn;
-      f.sp = 1;
-      f.startArgc = 0;
-      f.task = new Task(t.name);
-      f.task.fiber = f;
-      this.ready(f);
-      const why = await this.loop(() => f.task.done);
-      if (why === 'stopped') { results.push({ name: t.name, ok: false, error: 'stopped' }); break; }
-      if (!f.task.done) results.push({ name: t.name, ok: false, error: 'the test never finished (it is waiting forever)' });
-      else if (f.task.failed) results.push({ name: t.name, ok: false, error: this.formatError(f.task.error) });
-      else results.push({ name: t.name, ok: true, error: null });
+      const checked = (t.params && t.params.length) || t.schedules;
+      const r = checked ? await this.checkTest(t) : await this.runTestOnce(t, []);
+      if (r.stopped) { results.push({ name: t.name, ok: false, error: 'stopped' }); break; }
+      results.push({ name: t.name, ok: r.ok, error: r.ok ? null : r.error, detail: r.detail || null });
     }
     return results;
   }
+
+  // One run of a test with the given arguments, as a task of its own. With a schedule seed the
+  // scheduler explores: a random next task, tiny time slices, and a virtual clock.
+  async runTestOnce(t, args, schedSeed) {
+    const f = new Fiber(t.name);
+    f.stack[0] = t.fn;
+    for (let i = 0; i < args.length; i++) f.stack[1 + i] = args[i];
+    f.sp = 1 + args.length;
+    f.startArgc = args.length;
+    f.task = new Task(t.name);
+    f.task.fiber = f;
+    const lostFrom = this.failedTasks.length, budget = this.sliceBudget;
+    if (schedSeed !== undefined) {
+      this.explore = makeRng(schedSeed);
+      this.vclock = 0;
+      this.exploreSlices = 0;
+      this.randState = schedSeed >>> 0;
+    }
+    this.ready(f);
+    let why;
+    try {
+      why = await this.loop(() => f.task.done);
+    } finally {
+      // nothing from this run may leak into the next one
+      this.explore = null;
+      this.sliceBudget = budget;
+      this.runQueue = [];
+      this.timers = [];
+    }
+    const lost = this.failedTasks.slice(lostFrom).filter((x) => x !== f.task && !x.awaited);
+    this.failedTasks.length = lostFrom;
+    if (why === 'stopped') return { ok: false, stopped: true };
+    if (why === 'stuck') return { ok: false, error: 'the test did not finish on this schedule (an endless loop?)' };
+    if (!f.task.done) return { ok: false, error: 'the test never finished (it is waiting forever)' };
+    if (f.task.failed) return { ok: false, error: this.formatError(f.task.error) };
+    if (lost.length) return { ok: false, error: `${this.formatError(lost[0].error)}\n(this error happened in a spawned task that was never awaited)` };
+    return { ok: true };
+  }
+
+  // `test … for x: T` runs generated inputs and shrinks a failing one; `schedules N` runs each input
+  // under N explored schedules. Everything follows from one seed, so a failure can be replayed.
+  async checkTest(t) {
+    const props = t.params || [];
+    const runs = props.length ? t.runs || 100 : 1;
+    const scheds = t.schedules || 0;
+    const base = t.seed !== null && t.seed !== undefined ? t.seed : Math.floor(Math.random() * 1e9);
+    const out = this.out;
+    this.out = () => {}; // generated runs stay quiet
+    try {
+      for (let i = 0; i < runs; i++) {
+        const args = props.length ? this.genArgs(props, makeRng(base + i), i, runs) : [];
+        let fail = await this.trial(t, args, base, i, scheds);
+        if (fail.stopped) return fail;
+        if (fail.ok) continue;
+        let cur = args, simpler = 0, tries = 0;
+        shrinking: for (;;) {
+          for (let a = 0; a < cur.length; a++) {
+            const spec = this.typeSpecStr(props[a].type);
+            const twins = cur.map((x, j) => j !== a && this.typeSpecStr(props[j].type) === spec && this.equals(x, cur[a]));
+            for (const together of twins.some(Boolean) ? [true, false] : [false]) for (const cand of this.shrinks(cur[a], props[a].type)) {
+              if (++tries > 1000) break shrinking;
+              const next = cur.slice();
+              next[a] = cand;
+              if (together) twins.forEach((tw, j) => { if (tw) next[j] = cand; });
+              const r = await this.trial(t, next, base, i, scheds);
+              if (r.stopped) return r;
+              if (!r.ok) { cur = next; fail = r; simpler++; continue shrinking; }
+            }
+          }
+          break;
+        }
+        const lines = [];
+        if (props.length) {
+          lines.push('failed for:');
+          props.forEach((p, k) => lines.push(`  ${p.name} = ${this.repr(cur[k])}`));
+          lines.push(`(run ${i + 1} of ${runs}${simpler ? `, made simpler ${simpler} time${simpler === 1 ? '' : 's'}` : ''})`);
+        }
+        if (scheds) lines.push(`failed on schedule ${fail.schedule + 1} of ${scheds}`);
+        lines.push(fail.error, `replay with: seed ${base}`);
+        return { ok: false, error: lines.join('\n') };
+      }
+    } finally {
+      this.out = out;
+    }
+    const detail = [props.length ? `${runs} runs` : '', scheds ? `${scheds} schedules` : ''].filter(Boolean).join(' × ');
+    return { ok: true, detail };
+  }
+
+  // one input: a plain run, or a run on each explored schedule (and which one failed)
+  async trial(t, args, base, i, scheds) {
+    if (!scheds) {
+      this.randState = (base + i) >>> 0;
+      return this.runTestOnce(t, args);
+    }
+    for (let k = 0; k < scheds; k++) {
+      const r = await this.runTestOnce(t, args, base + i * scheds + k);
+      if (!r.ok) { r.schedule = k; return r; }
+    }
+    return { ok: true };
+  }
+
+  genArgs(props, rng, i, runs) {
+    const size = 2 + Math.floor((28 * i) / Math.max(1, runs - 1)); // inputs grow over the runs
+    rng.pool = new Map(); // values made so far in this run, so equal values come up often
+    return props.map((p) => this.genValue(p.type, rng, size, 0));
+  }
+
+  // a random value of a type annotation
+  genValue(s, rng, size, depth) {
+    if (s.k === 'opt') return depth > 3 || rng.int(5) === 0 ? null : this.genValue(s.inner, rng, size, depth);
+    if (s.k === 'union') return this.genValue(s.items[rng.int(s.items.length)], rng, size, depth);
+    const T = s.mod.globals[s.idx], Ty = this.types;
+    if (T === Ty.Int || T === Ty.Float || T === Ty.Num || T === Ty.Str) {
+      // now and then repeat an earlier value: bugs hide where two values are equal
+      const seen = rng.pool && rng.pool.get(T);
+      if (seen && seen.length && rng.int(6) === 0) return seen[rng.int(seen.length)];
+      const v = T === Ty.Int ? genInt(rng, size) : T === Ty.Float ? genFloat(rng, size) : T === Ty.Str ? genStr(rng, size) : rng.int(2) ? genInt(rng, size) : genFloat(rng, size);
+      if (rng.pool) { if (!seen) rng.pool.set(T, [v]); else seen.push(v); }
+      return v;
+    }
+    const len = () => (depth > 3 ? 0 : rng.int(Math.min(size, 12) + 1));
+    const sub = (spec) => (spec ? this.genValue(spec, rng, Math.max(1, size >> 1), depth + 1) : genAny(rng, size));
+    if (T === Ty.Bool) return rng.int(2) === 0;
+    if (T === Ty.Nil) return null;
+    if (T === Ty.Any) return genAny(rng, size);
+    if (T === Ty.List) return Array.from({ length: len() }, () => sub(s.elem));
+    if (T === Ty.Set) return new Set(Array.from({ length: len() }, () => keyOf(sub(s.elem))));
+    if (T === Ty.Map) {
+      const m = new Map();
+      for (let n = len(); n > 0; n--) m.set(keyOf(s.key ? sub(s.key) : genStr(rng, 6)), sub(s.val));
+      return m;
+    }
+    if (T instanceof StructType) {
+      if (depth > 6) throw new FifError('TypeError', `cannot generate a ${T.name}: it contains itself with no way to stop (make that field optional, like ${T.name}?)`);
+      return new Instance(T, T.fields.map((f) => (f.type ? this.genValue(f.type, rng, size, depth + 1) : genAny(rng, size))));
+    }
+    if (T instanceof EnumType) {
+      const vs = [...T.variants.values()];
+      const v = vs[rng.int(vs.length)];
+      if (v.unit) return v.unit;
+      return new EnumValue(v, v.fields.map((_, j) => (v.types && v.types[j] ? this.genValue(v.types[j], rng, size, depth + 1) : genAny(rng, size))));
+    }
+    throw new FifError('TypeError', `cannot generate values of type ${this.typeSpecStr(s)} for a test`);
+  }
+
+  // simpler values than v, simplest first
+  *shrinks(v, s) {
+    if (s.k === 'opt') { if (v !== null) { yield null; yield* this.shrinks(v, s.inner); } return; }
+    if (s.k === 'union') { for (const it of s.items) if (this.checkType(v, it)) { yield* this.shrinks(v, it); return; } return; }
+    const T = s.mod.globals[s.idx], Ty = this.types;
+    if (T === Ty.Int) { yield* shrinkInt(v); return; }
+    if (T === Ty.Float) { yield* shrinkFloat(v); return; }
+    if (T === Ty.Num) { yield* (isInt(v) ? shrinkInt(v) : shrinkFloat(v)); return; }
+    if (T === Ty.Str) { yield* shrinkStr(v); return; }
+    if (T === Ty.Bool) { if (v === true) yield false; return; }
+    if (T === Ty.List && Array.isArray(v)) { yield* this.shrinkList(v, s.elem); return; }
+    if (T === Ty.Set && v instanceof Set) { for (const l of this.shrinkList([...v], s.elem)) yield new Set(l.map(keyOf)); return; }
+    if (T === Ty.Map && v instanceof Map) {
+      for (const ks of this.shrinkList([...v.keys()], null)) yield new Map(ks.map((k) => [k, v.get(k)]));
+      if (s.val) for (const [k, x] of v) for (const c of this.shrinks(x, s.val)) { const m = new Map(v); m.set(k, c); yield m; }
+      return;
+    }
+    if (T instanceof StructType && v instanceof Instance) {
+      for (let i = 0; i < T.fields.length; i++) {
+        if (!T.fields[i].type) continue;
+        for (const c of this.shrinks(v.values[i], T.fields[i].type)) { const vals = v.values.slice(); vals[i] = c; yield new Instance(T, vals); }
+      }
+      return;
+    }
+    if (T instanceof EnumType && v instanceof EnumValue) {
+      for (const u of T.variants.values()) { if (u === v.variant) break; if (u.unit) yield u.unit; } // an earlier plain variant is simpler
+      const vt = v.variant.types;
+      if (vt) {
+        for (let i = 0; i < v.values.length; i++) {
+          if (!vt[i]) continue;
+          for (const c of this.shrinks(v.values[i], vt[i])) { const vals = v.values.slice(); vals[i] = c; yield new EnumValue(v.variant, vals); }
+        }
+      }
+    }
+  }
+
+  *shrinkList(xs, elem) {
+    if (!xs.length) return;
+    yield [];
+    if (xs.length > 1) { yield xs.slice(0, xs.length >> 1); yield xs.slice(xs.length >> 1); }
+    for (let i = 0; i < xs.length && i < 40; i++) yield xs.slice(0, i).concat(xs.slice(i + 1));
+    if (!elem) return;
+    const seen = [];
+    for (let i = 0; i < xs.length && i < 40; i++) {
+      if (seen.some((y) => this.equals(y, xs[i]))) continue;
+      seen.push(xs[i]);
+      if (!xs.some((y, j) => j !== i && this.equals(y, xs[i]))) continue;
+      for (const c of this.shrinks(xs[i], elem)) yield xs.map((y) => (this.equals(y, xs[i]) ? c : y));
+    }
+    for (let i = 0; i < xs.length && i < 40; i++) {
+      for (const c of this.shrinks(xs[i], elem)) { const n = xs.slice(); n[i] = c; yield n; }
+    }
+  }
+}
+
+// ───────────── generated test inputs ─────────────
+// a small seeded generator (mulberry32): the same seed gives the same inputs and schedules
+function makeRng(seed) {
+  let a = seed >>> 0;
+  const next = () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  return { next, int: (n) => Math.floor(next() * n) };
+}
+
+const EDGE_INTS = [0, 1, -1, 2, -2, 3, 10, -10, 100, -100, 255, 256, 1000, -1000, 65535, 2147483647, -2147483648];
+const EDGE_FLOATS = [0, 1, -1, 0.5, -0.5, 0.1, 2.5, 1e-9, 1e9, -1e9, 3.141592653589793];
+const STR_CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,-_!?ابتثجحخدذرزسشصضطظعغفقكلمنهوي';
+
+function genInt(rng, size) {
+  const r = rng.int(20);
+  if (r < 4) return EDGE_INTS[rng.int(EDGE_INTS.length)];
+  if (r === 4) return norm((rng.int(2) ? 1n : -1n) * (2n ** 64n + BigInt(rng.int(1000)))); // now and then a big one
+  const m = 3 + size * size;
+  return rng.int(2 * m + 1) - m;
+}
+
+function genFloat(rng, size) {
+  if (rng.int(5) === 0) return mkFloat(EDGE_FLOATS[rng.int(EDGE_FLOATS.length)]);
+  const m = 3 + size * size;
+  return mkFloat((rng.next() * 2 - 1) * m);
+}
+
+function genStr(rng, size) {
+  if (rng.int(10) === 0) return '';
+  let s = '';
+  for (let n = rng.int(Math.min(size, 20) + 1); n > 0; n--) s += rng.int(40) === 0 ? '😀' : STR_CHARS[rng.int(STR_CHARS.length)];
+  return s;
+}
+
+function genAny(rng, size) {
+  switch (rng.int(5)) {
+    case 0: return genInt(rng, size);
+    case 1: return genStr(rng, size);
+    case 2: return rng.int(2) === 0;
+    case 3: return null;
+    default: return genFloat(rng, size);
+  }
+}
+
+// toward zero: 0, the positive twin, then halving jumps (n/2, 3n/4, …, n - 1)
+function* shrinkInt(v) {
+  if (v === 0) return;
+  yield 0;
+  const n = BigInt(v), neg = n < 0n, a = neg ? -n : n;
+  if (neg) yield norm(a);
+  for (let d = a / 2n; d >= 1n; d /= 2n) yield norm(neg ? d - a : a - d);
+}
+
+function* shrinkFloat(v) {
+  const x = Number(v);
+  if (x === 0) return;
+  yield mkFloat(0);
+  if (x < 0) yield mkFloat(-x);
+  if (Math.trunc(x) !== x) yield mkFloat(Math.trunc(x));
+  if (Math.abs(x) > 1e-3) yield mkFloat(x / 2);
+}
+
+function* shrinkStr(s) {
+  const cs = Array.from(s);
+  if (!cs.length) return;
+  yield '';
+  if (cs.length > 1) { yield cs.slice(0, cs.length >> 1).join(''); yield cs.slice(cs.length >> 1).join(''); }
+  for (let i = 0; i < cs.length && i < 30; i++) yield cs.slice(0, i).concat(cs.slice(i + 1)).join('');
+  for (let i = 0; i < cs.length && i < 30; i++) if (cs[i] !== 'a') { const c = cs.slice(); c[i] = 'a'; yield c.join(''); }
 }
 
 function levenshteinSmall(a, b) {

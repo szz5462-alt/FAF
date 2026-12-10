@@ -413,8 +413,10 @@ class Compiler {
   }
 
   compileTest(s) {
-    this.compileFunction({ params: [], body: s.body, exprBody: false, line: s.line }, `test "${s.name}"`, 'lambda');
-    this.emit(OP.TEST_REGISTER, this.constant(s.name));
+    const params = s.params || [];
+    this.compileFunction({ params, body: s.body, exprBody: false, line: s.line }, `test "${s.name}"`, 'lambda');
+    const info = { name: s.name, params: params.map((p) => ({ name: p.name, type: this.typeSpec(p.type) })), runs: s.runs, schedules: s.schedules, seed: s.seed };
+    this.emit(OP.TEST_REGISTER, this.constant(info));
   }
 
   compileAssert(s) {

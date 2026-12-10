@@ -228,7 +228,31 @@ test "slug" {
 }
 ```
 
-شغّلها بـ `node bin/fif.js test الملف.fif`. عند الفشل تعرض `assert` طرفي المقارنة.
+شغّلها بـ `fif test الملف.fif`. عند الفشل تعرض `assert` طرفي المقارنة.
+
+### اختبارات تتحقق بنفسها
+
+```fif
+// مئة مدخل تولّده fif من الأنواع، وأي فشل يُختصر إلى أبسط مثال
+test "الترتيب يحفظ الطول" for xs: List[Int] {
+  assert xs.sorted().len() == xs.len()
+}
+
+// ثلاثمئة ترتيب مختلف للمهام، لكشف أخطاء التزامن
+test "التحويلات تحفظ المجموع" schedules 300 {
+  let requests = channel()
+  var total = 100
+  let owner = spawn {
+    for n in requests { total -= n }
+  }
+  await [spawn requests.send(10), spawn requests.send(20)]
+  requests.close()
+  await owner
+  assert total == 70
+}
+```
+
+كل فشل يطبع `seed` يعيد التشغيل نفسه بالضبط: `seed 1234`. وعدد المحاولات يتغير بـ `runs 500`. وتُكتب بالعربية أيضاً: `اختبار "…" لكل س: Int مرات 50 { … }`، و `ترتيبات` و `بذرة`. المثال الكامل في `examples/14_verified.fif`.
 
 ### ملفات متعددة (من سطر الأوامر)
 
