@@ -651,6 +651,26 @@ class VM {
     T.traits.add(tr);
   }
 
+  // import "path": compile and run another file once, as its own module
+  importModule(path, fromFile) {
+    const host = this.options;
+    if (!host.readFile) throw new FifError('ImportError', `import is not available here (no file system): "${path}"`);
+    const resolved = host.resolvePath ? host.resolvePath(path, fromFile) : path;
+    const cached = this.modules.get(resolved);
+    if (cached) return cached;
+    let src;
+    try { src = host.readFile(resolved); } catch (e) { throw new FifError('ImportError', `cannot read "${path}": ${e.message}`); }
+    const mod = new Module(resolved.split(/[\\/]/).pop().replace(/\.fif$/, ''));
+    this.modules.set(resolved, mod);
+    let proto;
+    try { proto = this.compileSource(src, resolved, mod, {}); } catch (e) {
+      if (e instanceof FifError) throw new FifError(e.kind, `${e.message} (in ${resolved}${e.line ? ':' + e.line : ''})`);
+      throw e;
+    }
+    this.callSync(new Closure(proto, []), []);
+    return mod;
+  }
+
   fnName(v) {
     if (v instanceof Closure) return v.proto.name;
     if (v instanceof Native || v instanceof BoundMethod) return v.name;
@@ -1056,6 +1076,12 @@ class VM {
               return ST_YIELD;
             }
             case OP.DEFER: { const c = stack[--sp]; (frame.defers || (frame.defers = [])).push(c); break; }
+            case OP.IMPORT: {
+              const p = consts[code[ip++]];
+              frame.ip = ip; fiber.sp = sp;
+              stack[sp++] = this.importModule(p, closure.proto.file);
+              break;
+            }
             case OP.BUILD_LIST: {
               const n = code[ip++];
               const arr = n ? stack.slice(sp - n, sp) : [];

@@ -1,0 +1,43 @@
+// enums تحمل بيانات (Rust/Haskell) و match قوي
+enum Shape {
+  Circle(radius)
+  Rect(w, h)
+  Triangle(a, b, c)
+}
+
+fn area(s) = match s {
+  Circle(r) => math.pi * r ** 2
+  Rect(w, h) => w * h
+  Triangle(a, b, c) => do {
+    let p = (a + b + c) / 2
+    math.sqrt(p * (p - a) * (p - b) * (p - c))
+  }
+}
+
+for s in [Circle(1), Rect(3, 4), Triangle(3, 4, 5)] {
+  print("{s} -> area {area(s):.2}")
+}
+
+fn describe(x) = match x {
+  0 => "zero"
+  1 | 2 | 3 => "small"
+  n: Int if n < 0 => "negative"
+  4..=99 => "medium"
+  _: Int => "large"
+  [] => "empty list"
+  [only] => "one item: {only}"
+  [first, ...rest] => "starts with {first}, then {rest.len()} more"
+  {name, age} => "{name} is {age}"
+  s: Str => "text '{s}'"
+  _ => "something else"
+}
+
+for v in [0, 2, -5, 42, 1000, [], [7], [1, 2, 3], {name: "Lina", age: 9}, "hi", nil] {
+  print(describe(v))
+}
+
+// تفكيك القيم (destructuring)
+let [a, b, ...others] = [10, 20, 30, 40]
+print(a, b, others)
+let {x, y} = {x: 1, y: 2}
+print("x={x} y={y}")

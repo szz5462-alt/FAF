@@ -550,6 +550,14 @@ function install(vm) {
   });
 }
 
+// add a module of native functions (used by hosts, e.g. the CLI's fs and os)
+function defineModule(vm, name, members) {
+  const m = new Module(name);
+  for (const [k, v] of Object.entries(members)) m.define(k, typeof v === 'function' ? new Native(`${name}.${k}`, v) : v);
+  vm.builtins.define(name, m);
+  return m;
+}
+
 function length(vm, x) {
   if (typeof x === 'string') return strLen(x);
   if (Array.isArray(x)) return x.length;
@@ -574,4 +582,4 @@ function afterPrelude(vm) {
   if (R) { vm.vOk = R.variants.get('Ok'); vm.vErr = R.variants.get('Err'); }
 }
 
-module.exports = { install, afterPrelude, length, typeOf, toInt, toFloat };
+module.exports = { install, afterPrelude, defineModule, length, typeOf, toInt, toFloat };

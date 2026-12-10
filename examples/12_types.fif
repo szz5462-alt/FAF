@@ -1,0 +1,15 @@
+// أنواع اختيارية تُفحص فعلاً أثناء التشغيل (مثل TypeScript لكنها لا تُتجاهل)
+fn average(xs: List[Num]) -> Float = xs.sum() / xs.len()
+print(average([1, 2, 3, 4]))
+print(try average([1, "two"]))
+
+fn find_user(id: Int) -> Map? = if id == 1 { {name: "Ali"} } else { nil }
+print(find_user(1), find_user(2))
+
+fn label(v: Int | Str) = "got {v}"
+print(label(5), label("five"))
+
+var counter: Int = 0
+counter += 1
+print("counter = {counter}")
+print(try do { counter = "oops" })

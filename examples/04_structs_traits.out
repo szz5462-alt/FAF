@@ -1,0 +1,7 @@
+Vec(5, 6) length: 7.81
+Noor: 150
+I am a vector
+I am the account of Noor
+true
+FIF IS FAST!
+Err(TypeError: field 'x' of Vec is immutable — declare it as 'var x' to change it)

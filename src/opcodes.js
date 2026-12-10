@@ -40,7 +40,7 @@ const NAMES = [];
 const NARGS = [];
 const EFFECT = [];
 DEFS.forEach(([name, nargs, eff], i) => { OP[name] = i; NAMES[i] = name; NARGS[i] = nargs; EFFECT[i] = eff; });
-// force fast (non-dictionary) properties so `case OP.X:` is cheap
+// force fast (non-dictionary) properties so opcode lookups in the interpreter loop are cheap
 function FastProps() {}
 FastProps.prototype = OP;
 new FastProps();

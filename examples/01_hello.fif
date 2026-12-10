@@ -1,0 +1,23 @@
+// مرحباً بك في fif: لغة واحدة تجمع أفضل أفكار اللغات
+let name = "fif"
+print("Hello from {name}!")
+
+// let قيمة ثابتة، و var قيمة قابلة للتغيير (مثل Rust وSwift)
+var total = 0
+for i in 1..=5 { total += i }
+print("1 + 2 + 3 + 4 + 5 = {total}")
+
+// كل شيء تعبير: if تُرجع قيمة
+let size = if total > 10 { "big" } else { "small" }
+print("size: {size}")
+
+// تنسيق داخل النص مثل Python
+let pi = 3.14159265
+print("pi is about {pi:.2}, a million is {1000000:,}, 255 in hex is {255:x}")
+
+// قوائم وخرائط
+let langs = ["Python", "Rust", "Go", "Kotlin"]
+let ages = {Python: 35, Rust: 11, Go: 17, Kotlin: 15}
+for lang in langs.sorted() {
+  print("{lang:<8} {ages[lang]} years")
+}

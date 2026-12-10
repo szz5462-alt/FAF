@@ -1,0 +1,33 @@
+// المولّدات (Python) وسلاسل كسولة لا نهائية
+fn naturals() {
+  var n = 1
+  loop {
+    yield n
+    n += 1
+  }
+}
+
+fn primes() {
+  for n in naturals() {
+    if math.is_prime(n) { yield n }
+  }
+}
+print(primes().take(10).to_list())
+
+// لا يُحسب إلا ما نحتاجه فعلاً
+let odd_squares = naturals()
+  .filter(n => n % 2 == 1)
+  .map(n => n * n)
+  .take(5)
+print(odd_squares.to_list())
+
+// متتالية فيبوناتشي بلا نهاية، وأرقامها الكبيرة لا تفيض
+fn fibonacci() {
+  var [a, b] = [0, 1]
+  loop {
+    yield a
+    [a, b] = [b, a + b]
+  }
+}
+print(fibonacci().take(15).to_list())
+print("F(100) =", fibonacci().skip(100).first())

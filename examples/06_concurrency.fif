@@ -1,0 +1,34 @@
+// خيوط خفيفة مثل Go: spawn و await والقنوات
+fn fetch(id) {
+  sleep(10 * (4 - id))
+  "result #{id}"
+}
+
+// المهام تعمل معاً، و await تجمع النتائج بالترتيب
+let tasks = [spawn fetch(i) for i in 1..=3]
+print(await tasks)
+
+// قناة بين منتج ومستهلك
+fn producer(ch) {
+  for i in 1..=5 { ch.send(i * i) }
+  ch.close()
+}
+let ch = channel()
+spawn producer(ch)
+for value in ch { print("got", value) }
+
+// مجموعة عمّال (worker pool)
+fn worker(id, jobs, results) {
+  for job in jobs { results.send("worker {id} did job {job}") }
+}
+let jobs = channel(10)
+let results = channel(10)
+let workers = [spawn worker(w, jobs, results) for w in 1..=3]
+for j in 1..=6 { jobs.send(j) }
+jobs.close()
+await workers
+results.close()
+print("jobs done:", [r for r in results].len())
+
+// parallel_map: تنفيذ متوازٍ مع الحفاظ على الترتيب
+print(parallel_map([1, 2, 3], x => x * 100))

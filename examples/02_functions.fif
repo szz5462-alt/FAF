@@ -1,0 +1,40 @@
+// دوال من سطر واحد (Kotlin/Scala) وقيم افتراضية ووسائط بالاسم (Python)
+fn square(x) = x * x
+fn greet(name, greeting = "Hello") = "{greeting}, {name}!"
+
+print(square(7))
+print(greet("Sara"))
+print(greet("Omar", greeting: "Salam"))
+
+// الأنبوب |> من Elixir وF#
+let result = 1..=10
+  |> filter(x => x % 2 == 0)
+  |> map(square)
+  |> sum()
+print("sum of even squares: {result}")
+
+// استدعاء أي دالة كأنها method (من D وNim)
+print(5.square())
+
+// الإغلاقات (closures) تحتفظ بحالتها
+fn make_counter() {
+  var n = 0
+  () => {
+    n += 1
+    n
+  }
+}
+let next = make_counter()
+next()
+next()
+print("counter: {next()}")
+
+// المُزخرِفات من Python: @memo يحفظ النتائج فيصبح fib(100) فورياً
+@memo
+fn fib(n) = if n < 2 { n } else { fib(n - 1) + fib(n - 2) }
+print("fib(100) = {fib(100)}")
+
+// عدد متغير من المعاملات ونشر القوائم
+fn total(...nums) = nums.sum()
+let xs = [1, 2, 3]
+print(total(...xs, 4))

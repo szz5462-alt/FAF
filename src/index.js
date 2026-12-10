@@ -6,6 +6,7 @@ const { Parser } = require('./parser');
 const { Compiler } = require('./compiler');
 const stdlib = require('./stdlib');
 const PRELUDE = require('./prelude');
+const { disassemble } = require('./disasm');
 
 const VERSION = '1.0.0';
 
@@ -74,4 +75,11 @@ async function runTests(source, options = {}) {
   return { ok: passed === results.length, results, passed, failed: results.length - passed, vm };
 }
 
-module.exports = { VERSION, createVM, compile, run, runTests, formatCompileError, Parser, Compiler, VM, values: V };
+function disassembleSource(source, file = '<main>') {
+  return disassemble(compile(source, file));
+}
+
+module.exports = {
+  VERSION, createVM, compile, run, runTests, formatCompileError, disassemble, disassembleSource,
+  defineModule: stdlib.defineModule, Parser, Compiler, VM, values: V,
+};

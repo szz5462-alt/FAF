@@ -245,6 +245,10 @@ class Compiler {
       case 'Trait': return this.compileTrait(s);
       case 'Impl': return this.compileImpl(s);
       case 'Defer': return this.compileDefer(s);
+      case 'Import':
+        this.emit(OP.IMPORT, this.constant(s.path));
+        this.defineName(s.alias, {});
+        return;
       default: return this.fail(`'${s.k}' is not supported yet`, s);
     }
   }

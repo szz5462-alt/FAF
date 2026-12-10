@@ -1,0 +1,6 @@
+2.5
+Err(TypeError: argument 'xs' of average() must be List[Num], got List [1, "two"])
+{name: "Ali"} nil
+got 5 got five
+counter = 1
+Err(TypeError: variable 'counter' must be Int, got Str "oops")

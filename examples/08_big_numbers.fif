@@ -1,0 +1,13 @@
+// أعداد صحيحة بلا حدود مثل Python: لا يوجد overflow
+print(2 ** 100)
+print(math.factorial(30))
+let big = 99999999999999999999
+print(big + 1)
+print((2 ** 64) % 1000007)
+
+fn digit_sum(n) = str(n).chars().map(int).sum()
+print("digit sum of 2^1000 =", digit_sum(2 ** 1000))
+
+// القسمة: / حقيقية، ~/ صحيحة، و % دائماً موجبة مع مقسوم عليه موجب
+print(7 / 2, 7 ~/ 2, -7 % 3)
+print(0.1 + 0.2)

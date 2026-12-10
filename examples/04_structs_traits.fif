@@ -1,0 +1,49 @@
+// struct: الحقول ثابتة إلا ما يُعلَن بـ var
+struct Vec {
+  x: Num
+  y: Num
+  fn +(self, o) = Vec(self.x + o.x, self.y + o.y)
+  fn *(self, k) = Vec(self.x * k, self.y * k)
+  fn len(self) = math.sqrt(self.x ** 2 + self.y ** 2)
+  fn str(self) = "Vec({self.x}, {self.y})"
+}
+
+let v = Vec(3, 4) + Vec(1, 1) * 2
+print(v, "length:", v.len().round(2))
+
+struct Account {
+  owner: Str
+  var balance = 0
+  fn deposit(self, amount: Num) {
+    if amount <= 0 { throw Error("amount must be positive", "ValueError") }
+    self.balance += amount
+    self
+  }
+}
+
+let acc = Account("Noor")
+acc.deposit(100).deposit(50)
+print("{acc.owner}: {acc.balance}")
+
+// السمات (traits) مع دوال افتراضية
+trait Describe {
+  fn name(self)
+  fn describe(self) = "I am {self.name()}"
+}
+impl Describe for Vec {
+  fn name(self) = "a vector"
+}
+impl Describe for Account {
+  fn name(self) = "the account of {self.owner}"
+}
+for item in [v, acc] { print(item.describe()) }
+print(acc is Describe)
+
+// إضافة دوال لأنواع مدمجة (مثل Kotlin وSwift)
+impl Str {
+  fn shout(self) = self.upper() + "!"
+}
+print("fif is fast".shout())
+
+// تعديل حقل ثابت يُكتشف فوراً
+print(try do { v.x = 10 })

@@ -1,0 +1,16 @@
+Circle(1) -> area 3.14
+Rect(3, 4) -> area 12.00
+Triangle(3, 4, 5) -> area 6.00
+zero
+small
+negative
+medium
+large
+empty list
+one item: 7
+starts with 1, then 2 more
+Lina is 9
+text 'hi'
+something else
+10 20 [30, 40]
+x=1 y=2

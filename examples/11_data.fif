@@ -1,0 +1,21 @@
+// معالجة البيانات وJSON
+let data = json.parse('[
+  {"name": "Sara", "dept": "eng", "salary": 9000},
+  {"name": "Omar", "dept": "sales", "salary": 6000},
+  {"name": "Lina", "dept": "eng", "salary": 11000},
+  {"name": "Adam", "dept": "sales", "salary": 7000}
+]')
+
+for [dept, people] in data.group_by(p => p.dept) {
+  let avg = people.map(p => p.salary).avg()
+  print("{dept:<6} {people.len()} people, average salary {avg:,.0}")
+}
+
+let richest = data.max_by(p => p.salary)
+print("highest paid: {richest.name}")
+
+let summary = {
+  total: data.sum_by(p => p.salary),
+  names: data.map(p => p.name).sorted()
+}
+print(json.stringify(summary))

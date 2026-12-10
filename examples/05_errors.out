@@ -1,0 +1,9 @@
+30 -> Ok(31)
+-4 -> Err("age cannot be negative: -4")
+abc -> Err("not a number: 'abc'")
+caught IndexError: index 10 is out of range for a List of length 3
+value = -1
+open
+close
+true
+no city

@@ -1,0 +1,49 @@
+// خوارزميات كلاسيكية بأسلوب fif
+
+// الترتيب السريع بأسلوب وظيفي
+fn quicksort(xs) = match xs {
+  [] => []
+  [pivot, ...rest] => [
+    ...quicksort(rest.filter(x => x < pivot)),
+    pivot,
+    ...quicksort(rest.filter(x => x >= pivot))
+  ]
+}
+print(quicksort([33, 4, 15, 8, 42, 16, 23]))
+
+// غربال إراتوستينس للأعداد الأولية
+fn sieve(n) {
+  let is_prime = [true] * (n + 1)
+  is_prime[0] = false
+  is_prime[1] = false
+  for i in 2..=n {
+    if i * i > n { break }
+    if is_prime[i] {
+      for j in range(i * i, n + 1, i) { is_prime[j] = false }
+    }
+  }
+  [i for i in 0..=n if is_prime[i]]
+}
+print(sieve(50))
+
+// البحث الثنائي
+fn binary_search(xs, target) {
+  var lo = 0
+  var hi = xs.len() - 1
+  while lo <= hi {
+    let mid = (lo + hi) ~/ 2
+    match xs[mid] {
+      v if v == target => return mid
+      v if v < target => lo = mid + 1
+      _ => hi = mid - 1
+    }
+  }
+  nil
+}
+let sorted_xs = [1, 3, 5, 7, 9, 11]
+print(binary_search(sorted_xs, 7), binary_search(sorted_xs, 4))
+
+// أكثر الكلمات تكراراً
+let text = "the quick brown fox jumps over the lazy dog the end"
+let top = text.split().count_by(w => w).items().sorted(key: p => -p[1]).take(3)
+print(top)
