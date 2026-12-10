@@ -6,21 +6,42 @@ fif ليست فكرة على الورق: هي مُصرِّف (compiler) يحوّ
 
 *English: fif is a modern scripting language with a real bytecode compiler and VM written in plain JavaScript. It runs in Node.js and in the browser.*
 
-## التشغيل السريع
+## التثبيت
 
-تحتاج Node.js 16 أو أحدث.
+تحتاج Node.js 16 أو أحدث، بلا أي مكتبات إضافية.
 
 ```bash
-node bin/fif.js examples/01_hello.fif      # تشغيل برنامج
-node bin/fif.js                            # سطر تفاعلي (REPL)
-node bin/fif.js test tests/core.fif        # تشغيل كتل test
-node bin/fif.js dis examples/02_functions.fif   # عرض الـ bytecode
-node bin/fif.js -e 'print(2 ** 100)'       # تشغيل سطر مباشرة
+npm install -g fif-lang        # يضيف الأمر fif
+fif app.fif
+```
+
+أو من المصدر مباشرة:
+
+```bash
+git clone https://github.com/szz5462-alt/fif.git
+cd fif
+node bin/fif.js examples/01_hello.fif
+```
+
+وفي صفحة ويب يكفي سطر واحد، ثم `fif.run(code)`:
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/fif-lang/dist/fif.js"></script>
+```
+
+## التشغيل السريع
+
+```bash
+fif examples/01_hello.fif                  # تشغيل برنامج
+fif                                        # سطر تفاعلي (REPL)
+fif test tests/core.fif                    # تشغيل كتل test
+fif dis examples/02_functions.fif          # عرض الـ bytecode
+fif -e 'print(2 ** 100)'                   # تشغيل سطر مباشرة
 npm test                                   # كل اختبارات اللغة
 node build.js                              # بناء dist/fif.js وساحة التجريب
 ```
 
-افتح `dist/playground.html` في المتصفح لتجرّب اللغة بلا تثبيت.
+بدون تثبيت عام، اكتب `node bin/fif.js` بدل `fif`. وافتح `dist/playground.html` في المتصفح لتجرّب اللغة بلا تثبيت.
 
 ## جولة سريعة
 

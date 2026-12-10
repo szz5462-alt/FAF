@@ -1,18 +1,46 @@
 {
   "name": "fif-lang",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "fif: a modern programming language that merges the best ideas of Python, Rust, Go, Elixir, Kotlin, Swift and TypeScript, with optional Arabic keywords.",
+  "keywords": [
+    "programming-language",
+    "language",
+    "compiler",
+    "interpreter",
+    "bytecode",
+    "vm",
+    "arabic",
+    "repl",
+    "playground"
+  ],
+  "homepage": "https://github.com/szz5462-alt/fif#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/szz5462-alt/fif.git"
+  },
+  "bugs": {
+    "url": "https://github.com/szz5462-alt/fif/issues"
+  },
+  "license": "MIT",
   "main": "src/index.js",
+  "unpkg": "dist/fif.js",
+  "jsdelivr": "dist/fif.js",
   "bin": {
     "fif": "bin/fif.js"
   },
+  "files": [
+    "src",
+    "bin",
+    "dist",
+    "examples",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "test": "node --test tests/unit/*.test.js && node tests/run.js",
     "build": "node build.js"
   },
-  "files": ["src", "bin", "dist", "examples", "README.md"],
   "engines": {
     "node": ">=16"
-  },
-  "license": "MIT"
+  }
 }
